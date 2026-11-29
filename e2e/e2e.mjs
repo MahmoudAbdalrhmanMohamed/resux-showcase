@@ -71,7 +71,7 @@ ok(/Total \$\d+/.test(total), "cart total", total);
 await page.click("#lines li:nth-child(1) .rm"); await page.waitForTimeout(600);
 ok((await page.locator("#lines li").count()) === 2, "remove line");
 await page.click("#checkout"); await page.waitForTimeout(600);
-ok((await until("#result", "Failed: Fetch failed for /api/orders: 400")) === "Failed: Fetch failed for /api/orders: 400", "checkout error from API", await txt("#result"));
+ok((await until("#result", "Failed: A valid email is required")) === "Failed: A valid email is required", "checkout error from API", await txt("#result"));
 await page.fill("#email", "a@b.co"); await page.waitForTimeout(600);
 await page.click("#checkout"); await page.waitForTimeout(600);
 const res = await until("#result", "", 100) ; await page.waitForTimeout(500);

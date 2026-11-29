@@ -24,4 +24,4 @@ npm run start    # serve the build
 ## Notes
 
 - `$fetch` does not serialize object bodies. The app sends `JSON.stringify(...)` with a `content-type` header.
-- Needs `resuxjs` 0.5.0 or newer. Node 22.19 or newer.
+- Tested with `resuxjs` 1.4.2. Node 22.19 or newer.
