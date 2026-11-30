@@ -4,8 +4,8 @@ const query = ref("")
 const tag = ref("all")
 const cart = useGlobalState<number[]>("cart", () => [])
 const visible = computed(() => (data.value ?? []).filter((p) => p.name.toLowerCase().includes(query.value.toLowerCase()) && (tag.value === "all" || p.tag === tag.value)))
-function addToCart(id) { cart.value = [...cart.value, id] }
-function setTag(next) { tag.value = next }
+function addToCart(id: number) { cart.value = [...cart.value, id] }
+function setTag(next: string) { tag.value = next }
 useSeoMeta({ title: "Products" })
 </script>
 

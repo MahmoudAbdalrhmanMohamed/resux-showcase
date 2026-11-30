@@ -8,7 +8,7 @@ const cart = useGlobalState<number[]>("cart", () => [])
 function inc() { count.value++ }
 function togglePromo() { showPromo.value = !showPromo.value }
 function nextCode() { code.value = code.value === "SPRING" ? "SUMMER" : "SPRING" }
-function addToCart(id) { cart.value = [...cart.value, id] }
+function addToCart(id: number) { cart.value = [...cart.value, id] }
 useSeoMeta({ title: "Showcase shop", description: "End-to-end Resux showcase." })
 </script>
 
