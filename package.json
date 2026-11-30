@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "resuxjs": "file:../rx/resuxjs-1.4.4.tgz"
+    "resuxjs": "1.4.4"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
