@@ -1,0 +1,10 @@
+node_modules
+.resux
+.output
+.vercel
+.env
+.resux-nitro
+.nitro
+dist
+.env.*
+!.env.example
