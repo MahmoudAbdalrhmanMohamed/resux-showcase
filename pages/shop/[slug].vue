@@ -26,7 +26,7 @@ const [relatedRes, reviewRes] = await Promise.all([
 const related = computed(() => relatedRes.data.value ?? [])
 const reviewData = computed(() => reviewRes.data.value ?? { reviews: [], average: 0, total: 0, counts: [] })
 
-const items = useGlobalState<CartItem[]>("cart")
+const items = useGlobalState<CartItem[]>("cart", () => [])
 const finish = ref(product.value?.finishes[0]?.name || "Natural")
 const qty = ref(1)
 const added = ref(false)

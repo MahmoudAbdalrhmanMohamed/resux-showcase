@@ -4,8 +4,8 @@ import { cartPayload, readStoredCart, readStoredPromo, removeItem, setItemQty, w
 import { formatPrice, plural } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
-const items = useGlobalState<CartItem[]>("cart")
-const promo = useGlobalState<string>("cart-promo")
+const items = useGlobalState<CartItem[]>("cart", () => [])
+const promo = useGlobalState<string>("cart-promo", () => "")
 const payload = computed(() => cartPayload(items.value))
 const pricing = ref<CartPricing | null>(null)
 const busy = ref(false)
@@ -47,6 +47,11 @@ watch(promo, (next) => {
 function schedule() {
   if (timer) clearTimeout(timer)
   timer = setTimeout(price, 180)
+}
+
+function qtyOf(slug: string, finish: string): number {
+  for (const item of items.value) if (item.slug === slug && item.finish === finish) return item.qty
+  return 1
 }
 
 function changeQty(slug: string, finish: string, qty: number) {
@@ -116,7 +121,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
             <div class="line__controls">
               <QtyStepper
                 :key="line.slug + line.finish"
-                :qty="line.qty"
+                :qty="qtyOf(line.slug, line.finish)"
                 :label="'Quantity of ' + line.name"
                 @change="changeQty(line.slug, line.finish, $event)"
               />
