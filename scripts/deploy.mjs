@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 
 const repo = 'MahmoudAbdalrhmanMohamed/resux-showcase';
 // Fixed PATH for every child process: nothing writable or user-controlled is searched.
-const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin';
+const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin:/opt/instinct/workspace-bin';
 const ghToken = process.env.GITHUB_TOKEN;
 const vercelToken = process.env.VERCEL_TOKEN;
 if (!ghToken || !vercelToken) {
@@ -44,6 +44,6 @@ console.log('deploy: CI green for commit ' + sha.slice(0, 7));
 
 execSync('rm -rf .output .vercel/output', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
 execSync('npm run build:vercel', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
-execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } }); // NOSONAR: fixed command, fixed PATH, no user input
+execSync('npx --yes vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } }); // NOSONAR: fixed command, fixed PATH, no user input
 execSync('node scripts/warm-images.mjs', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
 console.log('deploy: done, warm-up complete');
