@@ -220,3 +220,5 @@ ok(quoteOptions.length > 0, 'shipping api quotes Giza', String(quoteOptions.leng
 await browser.close();
 console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
 console.log(fails === 0 ? 'ALL PASS' + (knownFails ? ' (' + knownFails + ' known framework failures)' : '') : fails + ' FAILURES');
+// A printed failure that exits 0 is a false green: CI must see the exit code.
+process.exit(fails > 0 ? 1 : 0);

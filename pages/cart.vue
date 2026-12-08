@@ -75,13 +75,19 @@ const localAfterDiscount = computed(() => Math.max(0, localSubtotal.value - loca
 const localDelivery = computed(() => {
   const rule = pricing.value?.shippingRule
   if (!rule) return pricing.value?.shipping || 0
+  // An empty cart has no delivery line at all; the server still reports the
+  // full threshold as a gap, and that difference is display-only, not a bug.
   if (localLines.value.length === 0) return 0
-  return localAfterDiscount.value >= rule.freeFrom ? 0 : rule.standardFee
+  const basis = rule.basis === "subtotal" ? localSubtotal.value : localAfterDiscount.value
+  return basis >= rule.freeFrom ? 0 : rule.standardFee
 })
 const localGap = computed(() => {
   const rule = pricing.value?.shippingRule
+  // Empty cart: the line is hidden, so the client's 0 against the server's full
+  // threshold is display behaviour, kept on purpose.
   if (!rule || localLines.value.length === 0) return 0
-  return Math.max(0, rule.freeFrom - localAfterDiscount.value)
+  const basis = rule.basis === "subtotal" ? localSubtotal.value : localAfterDiscount.value
+  return Math.max(0, rule.freeFrom - basis)
 })
 const localTotal = computed(() => localAfterDiscount.value + localDelivery.value)
 

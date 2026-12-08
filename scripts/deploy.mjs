@@ -22,9 +22,15 @@ const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?head_
   headers: { Authorization: `token ${ghToken}`, Accept: 'application/vnd.github+json' }
 });
 const runs = (await res.json()).workflow_runs || [];
-const green = runs.find((run) => run.status === 'completed' && run.conclusion === 'success');
+const green = runs.find((run) =>
+  run.name === 'CI' &&
+  run.head_branch === 'main' &&
+  run.event === 'push' &&
+  run.status === 'completed' &&
+  run.conclusion === 'success'
+);
 if (!green) {
-  console.error(`deploy: no successful CI run for ${sha.slice(0, 7)}, refusing`);
+  console.error(`deploy: no completed successful CI run on main for ${sha.slice(0, 7)}, refusing`);
   process.exit(1);
 }
 console.log(`deploy: CI green for ${sha.slice(0, 7)} (${green.html_url})`);
