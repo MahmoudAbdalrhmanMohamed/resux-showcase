@@ -33,10 +33,11 @@ if (!green) {
   console.error(`deploy: no completed successful CI run on main for ${sha.slice(0, 7)}, refusing`);
   process.exit(1);
 }
-console.log(`deploy: CI green for ${sha.slice(0, 7)} (${green.html_url})`);
+const runUrl = /^https:\/\/[A-Za-z0-9._\/-]+$/.test(green.html_url) ? green.html_url : '(run url withheld)';
+console.log(`deploy: CI green for ${sha.slice(0, 7)} (${runUrl})`);
 
 execSync('rm -rf .output .vercel/output', { stdio: 'inherit' });
-execSync('npm run build', { stdio: 'inherit', env: { ...process.env, NITRO_PRESET: 'vercel' } });
-execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { ...process.env, VERCEL_TOKEN: vercelToken } });
+execSync('npm run build:vercel', { stdio: 'inherit' });
+execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { VERCEL_TOKEN: vercelToken } });
 execSync('node scripts/warm-images.mjs', { stdio: 'inherit' });
 console.log('deploy: done, warm-up complete');
