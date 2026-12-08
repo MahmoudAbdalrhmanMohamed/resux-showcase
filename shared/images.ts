@@ -1,5 +1,3 @@
-import { useRoute } from "resuxjs"
-
 // Generated from the studio photography set: dimensions, dominant tone, blur placeholder.
 export type ImageMeta = { w: number; h: number; tone: string; lqip: string }
 
@@ -21,23 +19,7 @@ export const images = {
 
 export type ImageKey = keyof typeof images
 
-/**
- * Images are served by the Resux server handler /api/media/<key> by default, so every
- * image on a page is a real API request the framework has to answer. Append
- * ?media=static to any page to fall back to the plain files under /images.
- */
+/** Source path handed to <ResuxImg>, which builds the provider URL from it. */
 export function imageSrc(key: ImageKey): string {
-  return mediaMode() === "api" ? `/api/media/${key}` : `/images/${key}.webp`
-}
-
-function mediaMode(): "api" | "static" {
-  try {
-    const route = useRoute()
-    const q = String((route.query as Record<string, unknown>).media || "")
-    if (q === "static" || q === "api") return q
-  } catch {
-    // outside a component context: use the default path
-  }
-  if (process.env.NUN_MEDIA === "api") return "api"
-  return "static"
+  return `/images/${key}.webp`
 }

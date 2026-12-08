@@ -21,7 +21,7 @@ useSeoMeta({ title: "Journal — NŪN", description: "Notes from the wheel: how 
 
     <ResuxLink v-if="lead" :to="'/journal/' + lead.slug" class="split" style="margin-bottom: 40px">
       <div class="split__media" :style="{ backgroundColor: images[lead.image].tone }">
-        <img :src="imageSrc(lead.image)" :alt="lead.title" loading="eager" />
+        <StoreImage :src="imageSrc(lead.image)" :alt="lead.title" loading="eager" />
       </div>
       <div class="split__body">
         <p class="eyebrow">{{ formatDate(lead.date) }} · {{ lead.readTime }}</p>

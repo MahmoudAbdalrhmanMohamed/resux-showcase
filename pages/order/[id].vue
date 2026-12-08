@@ -73,7 +73,7 @@ useSeoMeta({ title: `Order ${id} — NŪN`, description: "Your order at the stud
           <article class="line" v-for="line in order.items" :key="line.slug + line.finish">
             <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
               <ResuxLink :to="'/shop/' + line.slug">
-                <img :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
+                <StoreImage :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
               </ResuxLink>
             </div>
             <div class="line__body">

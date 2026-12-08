@@ -33,7 +33,7 @@ useSeoMeta({
     </header>
 
     <div class="split__media" :style="{ backgroundColor: images[post.image].tone, aspectRatio: '16 / 9' }">
-      <img :src="imageSrc(post.image)" :alt="post.title" loading="eager" />
+      <StoreImage :src="imageSrc(post.image)" :alt="post.title" loading="eager" />
     </div>
 
     <div style="max-width: 62ch; padding: 36px 0 60px" class="stack">

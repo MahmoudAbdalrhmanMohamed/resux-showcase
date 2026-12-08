@@ -27,7 +27,7 @@ function quickAdd() {
   <article class="card">
     <div class="card__media" :style="{ backgroundColor: images[props.product.image].tone }">
       <ResuxLink :to="'/shop/' + props.product.slug" :aria-label="props.product.name">
-        <img
+        <StoreImage
           :src="imageSrc(props.product.image)"
           :width="images[props.product.image].w"
           :height="images[props.product.image].h"

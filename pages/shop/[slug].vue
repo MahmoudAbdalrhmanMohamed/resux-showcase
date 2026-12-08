@@ -66,7 +66,7 @@ useSeoMeta({
 
     <div class="pdp">
       <div class="pdp__media" :style="{ backgroundColor: images[product.image].tone }">
-        <img
+        <StoreImage
           :src="imageSrc(product.image)"
           :width="images[product.image].w"
           :height="images[product.image].h"

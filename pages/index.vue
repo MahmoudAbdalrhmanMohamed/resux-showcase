@@ -45,7 +45,7 @@ useSeoMeta({
         </div>
       </div>
       <div class="hero__media" :style="{ backgroundColor: images.hero.tone }">
-        <img
+        <StoreImage
           :src="imageSrc('hero')"
           :width="images.hero.w"
           :height="images.hero.h"
@@ -101,7 +101,7 @@ useSeoMeta({
             class="collection"
           >
             <div class="collection__media" :style="{ backgroundColor: images[collection.image].tone }">
-              <img
+              <StoreImage
                 :src="imageSrc(collection.image)"
                 :alt="collection.title"
                 loading="lazy"
@@ -126,7 +126,7 @@ useSeoMeta({
       <div class="wrap">
         <div class="split">
           <div class="split__media" :style="{ backgroundColor: images['editorial-a'].tone }">
-            <img
+            <StoreImage
               :src="imageSrc('editorial-a')"
               alt="A potter's hands shaping a wet clay vessel on the wheel"
               loading="lazy"

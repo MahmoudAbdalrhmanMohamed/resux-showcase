@@ -33,7 +33,7 @@ useSeoMeta({
 
     <div class="wrap">
       <div class="split__media" :style="{ backgroundColor: images['editorial-a'].tone, aspectRatio: '16 / 9' }">
-        <img :src="imageSrc('editorial-a')" alt="Hands shaping clay on the wheel in the studio" loading="eager" />
+        <StoreImage :src="imageSrc('editorial-a')" alt="Hands shaping clay on the wheel in the studio" loading="eager" />
       </div>
     </div>
 
@@ -55,7 +55,7 @@ useSeoMeta({
             </p>
           </div>
           <div class="split__media" :style="{ backgroundColor: images['editorial-b'].tone }">
-            <img :src="imageSrc('editorial-b')" alt="A corner of the studio with a lamp, a throw and a vase" loading="lazy" />
+            <StoreImage :src="imageSrc('editorial-b')" alt="A corner of the studio with a lamp, a throw and a vase" loading="lazy" />
           </div>
         </div>
       </div>
