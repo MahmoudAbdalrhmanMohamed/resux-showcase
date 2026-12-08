@@ -201,7 +201,7 @@ ok(priceList.length > 0 && ascending, 'products api sorts by price', JSON.string
 
 const facetsRes = await apiGet('/api/facets');
 const catCount = ((facetsRes.body && facetsRes.body.categories) || []).length;
-ok(catCount >= 5, 'facets api returns categories', String(catCount));
+ok(catCount >= 500, 'facets api returns categories', String(catCount));
 
 const ordersRes = await apiGet('/api/orders?email=demo@nun.studio');
 const orderList = (ordersRes.body && (ordersRes.body.orders || ordersRes.body.items)) || [];
