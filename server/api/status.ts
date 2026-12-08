@@ -4,6 +4,7 @@ export default defineEventHandler((event) => {
   return {
     ok: true,
     framework: "resux",
-    mode: "resumable"
+    mode: "resumable",
+    buildId: process.env.BUILD_ID || null
   }
 })
