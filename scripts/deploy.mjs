@@ -79,7 +79,9 @@ if (!existsSync(vercelBin)) {
   console.error('deploy: the pinned vercel CLI is missing after install, refusing');
   process.exit(1);
 }
-run(vercelBin, ['deploy', '--prebuilt', '--prod', '--yes']);
+// The pinned CLI does not read a token from the environment, so it is passed as a
+// flag. It is visible to `ps` for the length of the deploy on this machine only.
+run(vercelBin, ['deploy', '--prebuilt', '--prod', '--yes', '--token', vercelToken]);
 
 run(NODE, ['scripts/warm-images.mjs']);
 console.log('deploy: done, warm-up complete');
