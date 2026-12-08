@@ -1,6 +1,6 @@
 <script setup lang="ts">
-const props = defineProps<{ title: string, open?: boolean }>()
-const isOpen = ref(Boolean(props.open))
+const props = defineProps<{ title: string, defaultOpen?: boolean }>()
+const isOpen = ref(Boolean(props.defaultOpen))
 
 function toggle() {
   isOpen.value = !isOpen.value

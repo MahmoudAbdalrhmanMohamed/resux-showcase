@@ -615,15 +615,14 @@ main {
   text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 56px;
 }
 
 .band__track span::after {
   content: "✳";
   color: var(--clay);
   font-size: 0.75rem;
+  margin-left: 56px;
+  letter-spacing: 0;
 }
 
 @keyframes marquee {

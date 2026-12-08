@@ -117,7 +117,7 @@ useSeoMeta({
         </p>
 
         <div class="acc" style="margin-top: 8px">
-          <AccordionItem title="Details and dimensions" :open="true">
+          <AccordionItem title="Details and dimensions" :default-open="true">
             <dl>
               <template v-for="detail in product.details" :key="detail.label">
                 <dt>{{ detail.label }}</dt>
