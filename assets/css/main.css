@@ -1039,6 +1039,29 @@ main {
   cursor: pointer;
 }
 
+@media (max-width: 640px) {
+  .toolbar__inner {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .toolbar__inner .chips {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .sortmenu {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .card__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
 .sortmenu {
   position: relative;
 }
