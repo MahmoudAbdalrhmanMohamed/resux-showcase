@@ -36,7 +36,7 @@ ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal);
 await page.locator('.line .qty button').last().click();
 await page.waitForTimeout(3500);
 const total = await txt('.summary__row--total strong');
-ok(/3,700/.test(total), 'qty 2 reprices total to 3,700', total, true);
+ok(/3,790/.test(total), 'qty 2 reprices total to 3,790 (3,700 + 90 delivery)', total);
 
 // 4. promo code
 await page.fill('input[aria-label="Promo code"]', 'SLOW10');

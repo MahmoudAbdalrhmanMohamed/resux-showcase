@@ -51,8 +51,24 @@ function schedule() {
 
 function qtyOf(slug: string, finish: string): number {
   for (const item of items.value) if (item.slug === slug && item.finish === finish) return item.qty
-  return 1
+  return 0
 }
+
+// The line quantity and the money the user just changed come from local state with
+// the unit price the server sent, so one click shows one result. Promo and delivery
+// stay the server's numbers: only it can price those rules, and it recomputes the
+// order at checkout.
+const localLines = computed(() => {
+  const out: CartPricing["lines"] = []
+  for (const line of pricing.value?.lines || []) {
+    const qty = qtyOf(line.slug, line.finish)
+    if (qty > 0) out.push({ ...line, qty, lineTotal: line.unitPrice * qty })
+  }
+  return out
+})
+const localCount = computed(() => localLines.value.reduce((n, line) => n + line.qty, 0))
+const localSubtotal = computed(() => localLines.value.reduce((n, line) => n + line.lineTotal, 0))
+const localTotal = computed(() => localSubtotal.value - (pricing.value?.discount || 0) + (pricing.value?.shipping || 0))
 
 function changeQty(slug: string, finish: string, qty: number) {
   items.value = setItemQty(items.value, slug, finish, qty)
@@ -106,7 +122,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
 
     <div class="cart" v-else-if="ready">
       <div :class="{ 'is-loading': busy }">
-        <article class="line" v-for="line in pricing?.lines || []" :key="line.slug + line.finish">
+        <article class="line" v-for="line in localLines" :key="line.slug + line.finish">
           <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
             <ResuxLink :to="'/shop/' + line.slug">
               <StoreImage :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
@@ -139,8 +155,8 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
         <h2 class="h3">Summary</h2>
 
         <div class="summary__row">
-          <span>Subtotal ({{ pricing?.itemCount || 0 }} {{ plural(pricing?.itemCount || 0, "object", "objects") }})</span>
-          <span>{{ formatPrice(pricing?.subtotal || 0) }}</span>
+          <span>Subtotal ({{ localCount }} {{ plural(localCount, "object", "objects") }})</span>
+          <span>{{ formatPrice(localSubtotal) }}</span>
         </div>
 
         <div class="summary__row" v-if="pricing && pricing.discount > 0">
@@ -159,7 +175,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
 
         <div class="summary__row summary__row--total">
           <span>Total</span>
-          <strong>{{ formatPrice(pricing?.total || 0) }}</strong>
+          <strong>{{ formatPrice(localTotal) }}</strong>
         </div>
 
         <form class="promo-row" @submit.prevent="applyPromo" v-if="!pricing?.promo">
