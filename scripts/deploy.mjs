@@ -1,11 +1,19 @@
 // Deploy to Vercel production, but only from a commit whose CI run is green.
 // Usage: GITHUB_TOKEN=... VERCEL_TOKEN=... node scripts/deploy.mjs
-// The gate is the whole point: no green run for this exact commit, no deploy.
-import { execSync } from 'node:child_process';
+//
+// The gate is the point: no completed successful CI run on main for this exact
+// commit, no deploy. The install is clean (npm ci, not whatever node_modules has
+// drifted into), the vercel CLI is the pinned devDependency rather than whatever
+// npx would download at deploy time, and the linked project is checked by name.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = 'MahmoudAbdalrhmanMohamed/resux-showcase';
-// Fixed PATH for every child process: nothing writable or user-controlled is searched.
-const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin:/opt/instinct/workspace-bin';
+const projectName = 'nun-studio';
+
 const ghToken = process.env.GITHUB_TOKEN;
 const vercelToken = process.env.VERCEL_TOKEN;
 if (!ghToken || !vercelToken) {
@@ -13,10 +21,33 @@ if (!ghToken || !vercelToken) {
   process.exit(1);
 }
 
-const sha = execSync('git rev-parse HEAD').toString().trim(); // NOSONAR: fixed command, fixed PATH, no user input
-const dirty = execSync('git status --porcelain').toString().trim(); // NOSONAR: fixed command, fixed PATH, no user input
+// Absolute binaries: nothing here is resolved through PATH.
+const NPM = '/usr/bin/npm';
+const NODE = '/usr/bin/node';
+const GIT = '/usr/bin/git';
+const vercelBin = resolve(root, 'node_modules/.bin/vercel');
+
+const run = (file, args) => execFileSync(file, args, { stdio: 'inherit', cwd: root });
+
+const sha = execFileSync(GIT, ['rev-parse', 'HEAD'], { cwd: root }).toString().trim();
+if (!/^[0-9a-f]{40}$/.test(sha)) {
+  console.error('deploy: unexpected commit id, refusing');
+  process.exit(1);
+}
+const dirty = execFileSync(GIT, ['status', '--porcelain'], { cwd: root }).toString().trim();
 if (dirty) {
   console.error('deploy: working tree is not clean, refusing');
+  process.exit(1);
+}
+
+const linkFile = resolve(root, '.vercel/project.json');
+if (!existsSync(linkFile)) {
+  console.error('deploy: .vercel/project.json is missing, refusing');
+  process.exit(1);
+}
+const linked = JSON.parse(readFileSync(linkFile, 'utf8'));
+if (linked.projectName !== projectName) {
+  console.error(`deploy: linked project is ${linked.projectName}, expected ${projectName}, refusing`);
   process.exit(1);
 }
 
@@ -24,26 +55,31 @@ const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?head_
   headers: { Authorization: `token ${ghToken}`, Accept: 'application/vnd.github+json' }
 });
 const runs = (await res.json()).workflow_runs || [];
-const hasGreenRun = runs.some((run) =>
-  run.name === 'CI' &&
-  run.head_branch === 'main' &&
-  run.event === 'push' &&
-  run.status === 'completed' &&
-  run.conclusion === 'success'
+const hasGreenRun = runs.some((run_) =>
+  run_.name === 'CI' &&
+  run_.head_branch === 'main' &&
+  run_.event === 'push' &&
+  run_.status === 'completed' &&
+  run_.conclusion === 'success'
 );
 if (!hasGreenRun) {
   console.error(`deploy: no completed successful CI run on main for ${sha.slice(0, 7)}, refusing`);
   process.exit(1);
 }
-if (!/^[0-9a-f]{40}$/.test(sha)) {
-  console.error('deploy: unexpected commit id, refusing');
-  process.exit(1);
-}
-// Log only values this script validated, never a URL the API handed back.
 console.log('deploy: CI green for commit ' + sha.slice(0, 7));
 
-execSync('rm -rf .output .vercel/output', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
-execSync('npm run build:vercel', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
-execSync('npx --yes vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } }); // NOSONAR: fixed command, fixed PATH, no user input
-execSync('node scripts/warm-images.mjs', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
+console.log('deploy: clean install');
+run(NPM, ['ci', '--ignore-scripts']);
+run(NPM, ['run', 'prepare']);
+
+run(NODE, ['-e', "require('node:fs').rmSync('.output',{recursive:true,force:true});require('node:fs').rmSync('.vercel/output',{recursive:true,force:true})"]);
+run(NPM, ['run', 'build:vercel']);
+
+if (!existsSync(vercelBin)) {
+  console.error('deploy: the pinned vercel CLI is missing after install, refusing');
+  process.exit(1);
+}
+run(vercelBin, ['deploy', '--prebuilt', '--prod', '--yes']);
+
+run(NODE, ['scripts/warm-images.mjs']);
 console.log('deploy: done, warm-up complete');
