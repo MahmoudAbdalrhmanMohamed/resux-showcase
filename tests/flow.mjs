@@ -17,9 +17,14 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
-const errors = [];
-page.on('pageerror', e => errors.push('pageerror ' + e.message));
-page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()); });
+// An uncaught exception in the page is a failure, not a note: a page that throws
+// without breaking an assertion must not pass. Console errors stay non-fatal on
+// purpose, because the suite deliberately provokes 400 and 404 API responses and
+// the browser logs those as resource errors; they are printed for the reader.
+const pageErrors = [];
+const consoleErrors = [];
+page.on('pageerror', e => pageErrors.push('pageerror ' + e.message));
+page.on('console', m => { if (m.type() === 'error') consoleErrors.push('console ' + m.text()); });
 let fails = 0;
 let knownFails = 0;
 // known=true marks a check that fails on the framework, not on the store; it is
@@ -218,7 +223,10 @@ const quoteOptions = (quoteRes.body && quoteRes.body.options) || [];
 ok(quoteOptions.length > 0, 'shipping api quotes Giza', String(quoteOptions.length));
 
 await browser.close();
-console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
+for (const message of pageErrors) ok(false, 'no uncaught page error', message);
+console.log(pageErrors.length || consoleErrors.length
+  ? 'ERRORS:\n' + pageErrors.concat(consoleErrors).join('\n')
+  : 'no page or console errors');
 console.log(fails === 0 ? 'ALL PASS' + (knownFails ? ' (' + knownFails + ' known framework failures)' : '') : fails + ' FAILURES');
 // A printed failure that exits 0 is a false green: CI must see the exit code.
 process.exit(fails > 0 ? 1 : 0);
