@@ -9,6 +9,11 @@ function getServerPlugins(): string[] {
     .map((f) => path.join(dir, f));
 }
 
+function getResuxGeneratedPlugins(): string[] {
+  const file = path.resolve(".resux-nitro/plugins/resux-halal-guard.ts");
+  return existsSync(file) ? [file] : [];
+}
+
 export default {
   alias: {
     "@": process.cwd(),
@@ -20,11 +25,16 @@ export default {
   ignore: ["./plugins/**", "./modules/**", "./middleware/**", "api/**", "routes/**"],
   // Keep Nitro discovery scoped to the generated adapter directory and server directory.
   scanDirs: [".resux-nitro", "server"],
-  plugins: getServerPlugins(),
+  plugins: [...getResuxGeneratedPlugins(), ...getServerPlugins()],
   publicAssets: [
     {
       dir: "public",
       baseURL: "/"
+    },
+    {
+      dir: ".resux/public",
+      baseURL: "/",
+      fallthrough: true
     },
     {
       dir: ".resux/client",
@@ -57,34 +67,34 @@ export default {
     },
     "/__resux/handlers/**": {
       headers: {
-        "cache-control": "public, max-age=31536000, immutable"
+        "cache-control": "no-store"
       }
     },
     "/__resux/plugins/**": {
       headers: {
-        "cache-control": "public, max-age=31536000, immutable"
+        "cache-control": "no-store"
       }
     },
     "/__resux/middleware/**": {
       headers: {
-        "cache-control": "public, max-age=31536000, immutable"
+        "cache-control": "no-store"
       }
     },
     "/__resux/vue-islands/**": {
       headers: {
-        "cache-control": "public, max-age=31536000, immutable"
+        "cache-control": "no-store"
       }
     },
     "/__resux/runtime-client.mjs": {
       headers: {
-        "cache-control": "public, max-age=31536000, immutable"
+        "cache-control": "no-store"
       }
     },
     "/__resux/image": {
       headers: {
         "cache-control": "public, max-age=31536000, immutable"
       }
-    },    "/__resux/runtime/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+    },    "/__resux/runtime/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },    "/__resux/chunks/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
     "/api/**": {
       headers: {
         "cache-control": "no-store"

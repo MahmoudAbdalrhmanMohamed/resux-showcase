@@ -100,16 +100,22 @@ useSeoMeta({
             :to="'/shop?collection=' + collection.slug"
             class="collection"
           >
-            <img
-              :src="imageSrc(collection.image)"
-              :alt="collection.title"
-              loading="lazy"
-              decoding="async"
-            />
+            <div class="collection__media" :style="{ backgroundColor: images[collection.image].tone }">
+              <img
+                :src="imageSrc(collection.image)"
+                :alt="collection.title"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="collection__count">{{ collection.count }} objects</span>
+            </div>
             <div class="collection__body">
-              <p class="eyebrow">{{ collection.count }} objects · from {{ formatPrice(collection.from) }}</p>
               <p class="collection__title">{{ collection.title }}</p>
-              <p class="small" style="opacity: 0.82">{{ collection.dek }}</p>
+              <p class="collection__dek">{{ collection.dek }}</p>
+              <span class="collection__foot">
+                <span>From {{ formatPrice(collection.from) }}</span>
+                <span class="collection__arrow" aria-hidden="true">→</span>
+              </span>
             </div>
           </ResuxLink>
         </div>
