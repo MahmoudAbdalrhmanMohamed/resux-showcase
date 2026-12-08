@@ -1,14 +1,22 @@
 <script setup lang="ts">
 
+import { watch } from "vue"
 import { plural } from "~/utils/format"
 
 const route = useRoute()
 
-const category = ref(String(route.query.category || "all"))
-const collection = ref(String(route.query.collection || "all"))
-const sort = ref("curated")
-const max = ref(0)
-const search = ref("")
+function queryValue(name: string, fallback = ""): string {
+  const bag = route.query as Record<string, unknown>
+  const raw = bag?.[name]
+  if (raw === undefined || raw === null) return fallback
+  return String(raw)
+}
+
+const category = ref(queryValue("category", "all") || "all")
+const collection = ref(queryValue("collection", "all") || "all")
+const sort = ref(queryValue("sort", "curated") || "curated")
+const max = ref(Number(queryValue("max", "0")) || 0)
+const search = ref(queryValue("q", ""))
 const loading = ref(false)
 
 function listUrl(): string {
@@ -49,6 +57,29 @@ const heading = computed(() => {
   return "All objects"
 })
 
+const sortLabel = computed(() => {
+  const found = sorts.find((entry) => entry.id === sort.value)
+  return found ? found.label : "Curated"
+})
+
+// Every control on this page is a real link to the state it selects, so the grid
+// is correct for the URL whether the click is handled in place or by navigation.
+function shopHref(patch: { category?: string; collection?: string; sort?: string; max?: number; q?: string }): string {
+  const nextCategory = patch.category ?? category.value
+  const nextCollection = patch.collection ?? collection.value
+  const nextSort = patch.sort ?? sort.value
+  const nextMax = patch.max ?? max.value
+  const nextQuery = patch.q ?? search.value.trim()
+  const params = new URLSearchParams()
+  if (nextCategory && nextCategory !== "all") params.set("category", nextCategory)
+  if (nextCollection && nextCollection !== "all") params.set("collection", nextCollection)
+  if (nextSort && nextSort !== "curated") params.set("sort", nextSort)
+  if (nextMax > 0) params.set("max", String(nextMax))
+  if (nextQuery) params.set("q", nextQuery)
+  const query = params.toString()
+  return query ? `/shop?${query}` : "/shop"
+}
+
 let requestId = 0
 
 async function refresh() {
@@ -65,31 +96,18 @@ async function refresh() {
   }
 }
 
-function pickCategory(slug: string) {
-  if (category.value === slug) return
-  category.value = slug
-  refresh()
-}
-
-function pickSort(value: string) {
-  if (sort.value === value) return
-  sort.value = value
-  refresh()
-}
-
-function pickBand(min: number, top: number | null) {
-  const next = top === null ? 0 : top
-  max.value = max.value === next ? 0 : next
-  refresh()
-}
-
-function clearFilters() {
-  category.value = "all"
-  collection.value = "all"
-  max.value = 0
-  search.value = ""
-  refresh()
-}
+// A link click can also be handled in place; when the URL changes, follow it.
+watch(
+  () => route.fullPath,
+  () => {
+    category.value = queryValue("category", "all") || "all"
+    collection.value = queryValue("collection", "all") || "all"
+    sort.value = queryValue("sort", "curated") || "curated"
+    max.value = Number(queryValue("max", "0")) || 0
+    search.value = queryValue("q", "")
+    refresh()
+  }
+)
 
 const hasFilters = computed(
   () => category.value !== "all" || collection.value !== "all" || max.value > 0 || search.value.trim() !== ""
@@ -120,52 +138,52 @@ useSeoMeta({
     <div class="toolbar">
       <div class="wrap toolbar__inner">
         <div class="chips" role="group" aria-label="Filter by category">
-          <button
-            class="chip"
-            :class="{ 'is-active': category === 'all' }"
-            type="button"
-            @click="pickCategory('all')"
-          >
+          <ResuxLink class="chip" :class="{ 'is-active': category === 'all' }" :to="shopHref({ category: 'all' })">
             All
-          </button>
-          <button
+          </ResuxLink>
+          <ResuxLink
             v-for="entry in facets?.categories || []"
             :key="entry.slug"
             class="chip"
             :class="{ 'is-active': category === entry.slug }"
-            type="button"
-            @click="pickCategory(entry.slug)"
+            :to="shopHref({ category: entry.slug })"
           >
             {{ entry.label }} ({{ entry.count }})
-          </button>
+          </ResuxLink>
         </div>
 
-        <label class="row" style="gap: 8px">
-          <span class="eyebrow" style="white-space: nowrap">Sort</span>
-          <select class="select" :value="sort" @change="pickSort(($event.target as HTMLSelectElement).value)">
-            <option v-for="option in sorts" :key="option.id" :value="option.id">{{ option.label }}</option>
-          </select>
-        </label>
+        <details class="sortmenu">
+          <summary class="select">
+            <span class="eyebrow">Sort</span>
+            <span>{{ sortLabel }}</span>
+          </summary>
+          <ul>
+            <li v-for="option in sorts" :key="option.id">
+              <ResuxLink :to="shopHref({ sort: option.id })" :class="{ 'is-active': sort === option.id }">
+                {{ option.label }}
+              </ResuxLink>
+            </li>
+          </ul>
+        </details>
       </div>
     </div>
 
     <div class="wrap">
       <div class="result-line">
         <span class="small muted">{{ total }} {{ plural(total, "object", "objects") }}</span>
-        <button class="chip" type="button" v-if="hasFilters" @click="clearFilters">Clear filters</button>
+        <ResuxLink class="chip" v-if="hasFilters" to="/shop">Clear filters</ResuxLink>
       </div>
 
       <div class="chips" style="margin-bottom: 26px" role="group" aria-label="Filter by price">
-        <button
+        <ResuxLink
           v-for="band in facets?.priceBands || []"
           :key="band.id"
           class="chip"
           :class="{ 'is-active': band.max !== null && max === band.max }"
-          type="button"
-          @click="pickBand(band.min, band.max)"
+          :to="shopHref({ max: band.max === null ? 0 : band.max })"
         >
           {{ band.label }} ({{ band.count }})
-        </button>
+        </ResuxLink>
       </div>
 
       <div class="grid" :class="{ 'is-loading': loading }">
@@ -175,7 +193,7 @@ useSeoMeta({
       <div class="empty" v-if="!loading && items.length === 0">
         <h2 class="h2">Nothing here yet</h2>
         <p class="muted">No objects match that combination. The studio is small; try a wider filter.</p>
-        <button class="btn btn--line" type="button" @click="clearFilters">Clear filters</button>
+        <ResuxLink class="btn btn--line" to="/shop">Clear filters</ResuxLink>
       </div>
 
       <div class="section--tight"></div>

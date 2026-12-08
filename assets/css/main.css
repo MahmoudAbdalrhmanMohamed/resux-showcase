@@ -1039,6 +1039,57 @@ main {
   cursor: pointer;
 }
 
+.sortmenu {
+  position: relative;
+}
+
+.sortmenu > summary {
+  list-style: none;
+  display: inline-flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.sortmenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sortmenu ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 30;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 44px rgba(26, 22, 19, 0.12);
+}
+
+.sortmenu li a {
+  display: block;
+  padding: 9px 12px;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.sortmenu li a:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.sortmenu li a.is-active {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+
+a.chip {
+  display: inline-block;
+}
+
 .result-line {
   display: flex;
   align-items: baseline;
