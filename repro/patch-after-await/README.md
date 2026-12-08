@@ -55,3 +55,22 @@ Identical on both, so this is not fixed on `main`. On `main` the Nitro productio
 The same shape shows up in a real app (the store this repro was cut from, on npm 1.6.0): a shop filter chip updates its own label but the grid keeps the old items, a sort change does nothing until the next click, and the cart quantity stepper renders one behind.
 
 `/other` is a second page for the client-navigation case: navigate to it from `/`, click `#inc`, and the counter stays at `0`. In the store (not in this repro) that navigation path also threw `root.elementsFromPoint is not a function` on some clicks, which is why the page is here.
+
+## Narrowed further: the handler's argument is the ingredient
+
+`pages/variants.vue` puts both shapes on one page against the same API and the same `v-for` of components:
+
+| handler shape | after one click |
+| --- | --- |
+| `@click="pickB"` (no declared parameter) | count goes 6 → 1, list re-renders |
+| `@click="pickE('bowl')"` (parameter) | count stays 6, `v-for` list re-renders, count text does not |
+| `@click="pickF('bowl')"` with the assignment inside `queueMicrotask` | count stays 6 |
+| `@click="pickG('bowl')"` with the assignment inside `setTimeout(…, 0)` | count stays 6 |
+| `@click="pickH"` with the value read from `data-f` (declares `e: Event`) | count stays 6 |
+| `@click="() => pickI('bowl')"` | count stays 6 |
+
+So it is not "any assignment after an `await`": a handler that receives an argument loses the patch, and deferring the assignment to a microtask or a timer does not recover it. Note the patch is partial rather than absent: the `v-for` list under the stale count does re-render.
+
+That matches the store: the filter chips call `pickCategory(slug)`, the sort calls `pickSort(value)`, the cart stepper passes an id. The zero-argument counter button in `pages/index.vue` patches on the first click.
+
+Reproduced identically on resuxjs 1.6.0 (npm) and resux `main` 5523d5d.
