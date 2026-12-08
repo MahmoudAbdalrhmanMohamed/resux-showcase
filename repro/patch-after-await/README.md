@@ -1,6 +1,6 @@
 # Repro: a ref assigned after an `await` in a delegated handler does not re-render
 
-Resux 1.6.0 from npm, reproduced 2026-12-08.
+Reproduced 2026-12-08 on resuxjs 1.6.0 from npm **and** on resux `main` at 5523d5d (local `file:` install of the built dist).
 
 ```sh
 cd repro/patch-after-await
@@ -42,5 +42,16 @@ await page.click('#pick-all');
 await page.waitForTimeout(1500);
 console.log(await page.textContent('#count'));   // 1  <- the previous click's result
 ```
+
+## Verified on both builds
+
+| build | load | after `#pick-bowl` | after `#pick-all` |
+| --- | --- | --- | --- |
+| resuxjs 1.6.0 (npm) | filter `all`, count `6` | filter `bowl`, count `6` | count `1` |
+| resux `main` 5523d5d | filter `all`, count `6` | filter `bowl`, count `6` | count `1` |
+
+Identical on both, so this is not fixed on `main`. On `main` the Nitro production build OOMs on this 1.9 GB box, so the `main` row was measured with `npm run dev` (port 3000) and the same probe; the npm 1.6.0 row was measured on the production build.
+
+The same shape shows up in a real app (the store this repro was cut from, on npm 1.6.0): a shop filter chip updates its own label but the grid keeps the old items, a sort change does nothing until the next click, and the cart quantity stepper renders one behind.
 
 `/other` is a second page for the client-navigation case: navigate to it from `/`, click `#inc`, and the counter stays at `0`. In the store (not in this repro) that navigation path also threw `root.elementsFromPoint is not a function` on some clicks, which is why the page is here.
