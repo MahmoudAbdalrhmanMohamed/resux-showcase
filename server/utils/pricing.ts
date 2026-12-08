@@ -75,6 +75,7 @@ export function priceCart(items: CartItemInput[], promoCode?: string): CartPrici
     shipping,
     total: afterDiscount + shipping,
     freeShippingGap: Math.max(0, FREE_SHIPPING_FROM - afterDiscount),
+    shippingRule: { freeFrom: FREE_SHIPPING_FROM, standardFee: STANDARD_SHIPPING, basis: "afterDiscount" as const },
     itemCount
   }
 }

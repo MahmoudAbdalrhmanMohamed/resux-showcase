@@ -10,7 +10,7 @@
     "start": "resux start",
     "inspect": "resux inspect",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run"
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "resuxjs": "1.7.0"

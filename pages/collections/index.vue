@@ -35,7 +35,7 @@ useSeoMeta({
     <section class="section--tight" v-for="collection in collections" :key="collection.slug">
       <div class="split" :class="{ 'split--flip': collections.indexOf(collection) % 2 === 1 }">
         <ResuxLink :to="'/shop?collection=' + collection.slug" class="split__media" :style="{ backgroundColor: images[collection.image].tone }">
-          <StoreImage :src="imageSrc(collection.image)" :alt="collection.title" loading="lazy" decoding="async" />
+          <StoreImage :key="collection.slug" :src="imageSrc(collection.image)" :alt="collection.title" loading="lazy" decoding="async" />
         </ResuxLink>
         <div class="split__body">
           <p class="eyebrow">{{ collection.count }} objects · from {{ formatPrice(collection.from) }}</p>

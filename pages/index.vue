@@ -102,6 +102,7 @@ useSeoMeta({
           >
             <div class="collection__media" :style="{ backgroundColor: images[collection.image].tone }">
               <StoreImage
+                :key="collection.slug"
                 :src="imageSrc(collection.image)"
                 :alt="collection.title"
                 loading="lazy"

@@ -82,6 +82,7 @@ export type CartPricing = {
   shipping: number
   total: number
   freeShippingGap: number
+  shippingRule?: { freeFrom: number; standardFee: number; basis: "afterDiscount" }
   itemCount: number
 }
 
