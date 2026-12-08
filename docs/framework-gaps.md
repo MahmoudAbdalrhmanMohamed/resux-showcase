@@ -2,13 +2,15 @@
 
 Status checked against resux `main` at 63c0287 (after #432 and #433), 2026-12-08:
 
-| gap | on main 63c0287 |
+| gap | status |
 | --- | --- |
-| 1. handler argument loses the post-await render | fixed (#433) |
-| 2. `onMounted` never reaches the DOM | still present |
-| 3. `useFetch` drops the request cookie during SSR | still present |
-| 4. `route.query` empty during SSR | fixed (#432, same root as `getQuery`) |
+| 1. handler argument loses the post-await render | fixed on `main` by #433 (63c0287) |
+| 2. `onMounted` never reaches the DOM | present on 1.6.0 and on `main` 63c0287 |
+| 3. `useFetch` drops the request cookie during SSR | present on 1.6.0 and on `main` 63c0287 |
+| 4. `useGlobalState` ref not unwrapped in interpolation, and the first caller wins the seed | present on 1.6.0 |
 | 5. smaller ones | `getHeader` still not auto-imported; the rest unchanged |
+
+Not a gap: `route.query` works in page setup during server rendering on 1.6.0. Verified with `?c=fromurl` rendering `fromurl` in the server HTML, in the template and through a computed. An earlier report of an empty query came from a `useGlobalState` seed, not from the route (see 4).
 
 Each one is reproduced, with the exact call and what it prints. They are written here so the next person does not spend an evening on them.
 
@@ -46,14 +48,16 @@ const cartRes = await useFetch<{ items: CartItem[] }>("/api/cart")
 
 `/api/cart` answers correctly with `curl -H 'Cookie: nun-cart=...'`, but the page renders empty: the internal fetch sends no cookie, and there is no `useCookie` or `useRequestHeaders` to pass one. The runtime calls `fetchJson(url, init)` with only the caller's `init`. Still true on `main` at 63c0287: a page that fetches `/api/cart` with a cookie in the request renders `none`.
 
-## 4. `route.query` is empty during server rendering
+## 4. `useGlobalState`: the ref is not unwrapped, and the first caller wins the seed
 
 ```ts
-const route = useRoute()
-const raw = String(route.query.c || "")   // "" on the server, filled in the browser
+const state = useGlobalState<string>("probe-q", () => "value")   // template {{ state }} prints [object Object]
+const shown = computed(() => state.value)                        // template {{ shown }} prints the value
 ```
 
-Same shape as `getQuery(event)` returning `{}` in a server handler, and fixed by the same commit (#432, 7c4ba0e): on `main` at 63c0287, `/query?c=fromurl` renders `fromurl` on the server. That brings the URL-carried cart back as an option once a release carries it.
+A plain `ref` interpolates correctly and a `v-for` over a `useGlobalState` array does iterate (three items render), so only direct interpolation of the ref is affected. `useGlobalState` returns a ref that the template does not unwrap.
+
+Second half, the one that bites harder: the **first** `useGlobalState(key, factory)` call on a page wins, and later factories for the same key never run. With the header in the layout seeding `useGlobalState("cart", () => [])`, a page that seeds the same key from the URL is ignored outright. This is what emptied the cart page on a reload, not a query problem.
 
 ## 5. Smaller ones
 
