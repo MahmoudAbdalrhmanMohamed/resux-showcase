@@ -22,8 +22,8 @@ These are compiled by the Resux template compiler and are not importable symbols
 | --- | --- | --- | --- |
 | `<ResuxPage>` | renders the page component for the current route | `guide/project-structure` | yes: `app.vue` |
 | `<ResuxLayout>` | renders the layout that wraps pages | `guide/layouts` | yes: `app.vue` |
-| `<ResuxLink>` | resumable client-side link | `guide/routing` | no |
-| `<ResuxImg>` | responsive image with lazy/priority/placeholder behaviour | `media/images` | no |
+| `<ResuxLink>` | resumable client-side link | `guide/routing` | yes: `pages/index.vue`, `pages/cart.vue`, `pages/collections/index.vue`, `pages/order/[id].vue` |
+| `<ResuxImg>` | responsive image with lazy/priority/placeholder behaviour | `media/images` | yes, through `components/StoreImage.vue` (used by every product, cart and order image) |
 | `<ResuxPicture>` | multi-format picture with art direction | `media/responsive-images` | no |
 | `<ResuxVideo>` | video with posters and loading strategies | `media/video` | no |
 | `<Teleport>` | resumable teleport to a DOM target | `components/teleport` | no |
@@ -489,3 +489,10 @@ The order is "how much of the shop's real work would this surface carry", not "h
 2. Re-run the docs scan against the `resux-docs` commit the site actually deploys.
 3. For each row marked "no" under *used in NŪN*, the builder either adds a flow or writes one line in this file saying why it stays out.
 4. Defect A and B above should be re-checked before they are reported again: docs move, and a stale claim is worse than no claim.
+
+## Corrections and current wiring (2026-12-09)
+
+- `<ResuxLink>` and `<ResuxImg>` were marked unused in the first pass; both are in use. `ResuxImg` is reached through `components/StoreImage.vue`, `ResuxLink` directly in the header, home, cart, collections and order pages.
+- `useState` is no longer exercised: `composables/useCounter.ts` was starter scaffolding nothing imported, so it was deleted rather than counted. It comes back to the table when a real flow needs shared server state.
+- `npm test` now runs `tests/run.mjs`, which builds with `NITRO_PRESET=node-server` when needed, starts the server on `PORT` (default 3999), waits for `/api/status` and runs `tests/flow.mjs` against `BASE_URL`. No absolute paths; `CHROME_PATH` selects the browser.
+- CI is `.github/workflows/ci.yml`: install, build, `npm test` on every push to `main` and every pull request.

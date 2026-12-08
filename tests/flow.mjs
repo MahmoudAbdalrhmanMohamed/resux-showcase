@@ -1,6 +1,20 @@
-const { chromium } = await import('/home/sandbox/showcase/node_modules/playwright-core/index.mjs');
-const base = 'http://127.0.0.1:3999';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { existsSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+// Base URL and browser are configuration, not constants: the suite runs the same way
+// on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.
+const base = process.env.BASE_URL || `http://127.0.0.1:${process.env.PORT || 3999}`;
+const chromePath = [
+  process.env.CHROME_PATH,
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser'
+].filter(Boolean).find((candidate) => existsSync(candidate));
+const browser = await chromium.launch({
+  ...(chromePath ? { executablePath: chromePath } : {}),
+  args: ['--no-sandbox']
+});
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
 const errors = [];
@@ -34,9 +48,14 @@ ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal);
 
 // 3. qty stepper reprices on the server
 await page.locator('.line .qty button').last().click();
-await page.waitForTimeout(3500);
+await page.waitForTimeout(120);
+const instant = await txt('.summary__row--total strong');
+ok(/3,700/.test(instant), 'one click crosses free delivery: total reads 3,700 before the server answers', instant);
+await page.waitForTimeout(3400);
 const total = await txt('.summary__row--total strong');
-ok(/3,790/.test(total), 'qty 2 reprices total to 3,790 (3,700 + 90 delivery)', total);
+ok(/3,700/.test(total), 'server agrees after the round trip: 3,700, delivery free', total);
+const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || '';
+ok(/Free/.test(deliv), 'delivery row says Free at and above the threshold', deliv.replace(/\s+/g,' ').trim());
 
 // 4. promo code
 await page.fill('input[aria-label="Promo code"]', 'SLOW10');

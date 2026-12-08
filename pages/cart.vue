@@ -68,7 +68,22 @@ const localLines = computed(() => {
 })
 const localCount = computed(() => localLines.value.reduce((n, line) => n + line.qty, 0))
 const localSubtotal = computed(() => localLines.value.reduce((n, line) => n + line.lineTotal, 0))
-const localTotal = computed(() => localSubtotal.value - (pricing.value?.discount || 0) + (pricing.value?.shipping || 0))
+const localDiscount = computed(() => pricing.value?.discount || 0)
+const localAfterDiscount = computed(() => Math.max(0, localSubtotal.value - localDiscount.value))
+// Delivery comes from the rule the server states in its own response, applied to the
+// local subtotal, so the threshold case is right before the next round trip.
+const localDelivery = computed(() => {
+  const rule = pricing.value?.shippingRule
+  if (!rule) return pricing.value?.shipping || 0
+  if (localLines.value.length === 0) return 0
+  return localAfterDiscount.value >= rule.freeFrom ? 0 : rule.standardFee
+})
+const localGap = computed(() => {
+  const rule = pricing.value?.shippingRule
+  if (!rule || localLines.value.length === 0) return 0
+  return Math.max(0, rule.freeFrom - localAfterDiscount.value)
+})
+const localTotal = computed(() => localAfterDiscount.value + localDelivery.value)
 
 function changeQty(slug: string, finish: string, qty: number) {
   items.value = setItemQty(items.value, slug, finish, qty)
@@ -125,7 +140,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
         <article class="line" v-for="line in localLines" :key="line.slug + line.finish">
           <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
             <ResuxLink :to="'/shop/' + line.slug">
-              <StoreImage :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
+              <StoreImage :key="line.slug + line.finish" :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
             </ResuxLink>
           </div>
           <div class="line__body">
@@ -166,11 +181,11 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
 
         <div class="summary__row">
           <span>Delivery</span>
-          <span>{{ pricing && pricing.shipping === 0 ? "Free" : formatPrice(pricing?.shipping || 0) }}</span>
+          <span>{{ localDelivery === 0 ? "Free" : formatPrice(localDelivery) }}</span>
         </div>
 
-        <div class="summary__row" v-if="pricing && pricing.freeShippingGap > 0">
-          <span class="small muted">Add {{ formatPrice(pricing.freeShippingGap) }} for free delivery</span>
+        <div class="summary__row" v-if="localGap > 0">
+          <span class="small muted">Add {{ formatPrice(localGap) }} for free delivery</span>
         </div>
 
         <div class="summary__row summary__row--total">
