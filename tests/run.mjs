@@ -17,6 +17,8 @@ const port = Number(process.env.PORT || 3999);
 const external = process.env.BASE_URL;
 const base = external || `http://127.0.0.1:${port}`;
 const serverEntry = '.output/server/index.mjs';
+// Fixed PATH for the child processes this script starts.
+const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin';
 
 async function statusOf(url) {
   try {
@@ -36,7 +38,7 @@ if (!external) {
     console.log('[test] SKIP_BUILD=1, reusing .output');
   } else {
     console.log('[test] building with NITRO_PRESET=node-server');
-    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit' });
+    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit', env: { PATH: SAFE_PATH } });
     if (build.status !== 0) {
       console.error('[test] build failed');
       process.exit(build.status || 1);

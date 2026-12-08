@@ -4,6 +4,8 @@
 import { execSync } from 'node:child_process';
 
 const repo = 'MahmoudAbdalrhmanMohamed/resux-showcase';
+// Fixed PATH for every child process: nothing writable or user-controlled is searched.
+const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin';
 const ghToken = process.env.GITHUB_TOKEN;
 const vercelToken = process.env.VERCEL_TOKEN;
 if (!ghToken || !vercelToken) {
@@ -33,11 +35,15 @@ if (!green) {
   console.error(`deploy: no completed successful CI run on main for ${sha.slice(0, 7)}, refusing`);
   process.exit(1);
 }
-const runUrl = /^https:\/\/[A-Za-z0-9._\/-]+$/.test(green.html_url) ? green.html_url : '(run url withheld)';
-console.log(`deploy: CI green for ${sha.slice(0, 7)} (${runUrl})`);
+if (!/^[0-9a-f]{40}$/.test(sha)) {
+  console.error('deploy: unexpected commit id, refusing');
+  process.exit(1);
+}
+// Log only values this script validated, never a URL the API handed back.
+console.log('deploy: CI green for commit ' + sha.slice(0, 7));
 
-execSync('rm -rf .output .vercel/output', { stdio: 'inherit' });
-execSync('npm run build:vercel', { stdio: 'inherit' });
-execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { VERCEL_TOKEN: vercelToken } });
-execSync('node scripts/warm-images.mjs', { stdio: 'inherit' });
+execSync('rm -rf .output .vercel/output', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
+execSync('npm run build:vercel', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
+execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } });
+execSync('node scripts/warm-images.mjs', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
 console.log('deploy: done, warm-up complete');
