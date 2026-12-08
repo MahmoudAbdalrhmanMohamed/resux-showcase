@@ -1,0 +1,10 @@
+.resux
+.resux-nitro
+.nitro
+.output
+dist
+node_modules
+.env
+.env.*
+!.env.example
+public/_resux

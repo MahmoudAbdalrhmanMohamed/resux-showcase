@@ -1,0 +1,20 @@
+{
+  "name": "resux-repro-patch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "resux dev",
+    "build": "resux build",
+    "start": "resux start"
+  },
+  "dependencies": {
+    "resuxjs": "1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
