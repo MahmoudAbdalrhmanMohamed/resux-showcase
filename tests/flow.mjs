@@ -23,8 +23,17 @@ const page = await ctx.newPage();
 // the browser logs those as resource errors; they are printed for the reader.
 const pageErrors = [];
 const consoleErrors = [];
+const resourceErrors = [];
 page.on('pageerror', e => pageErrors.push('pageerror ' + e.message));
-page.on('console', m => { if (m.type() === 'error') consoleErrors.push('console ' + m.text()); });
+page.on('console', m => {
+  if (m.type() !== 'error') return;
+  const text = m.text();
+  // The suite provokes 400 and 404 API responses on purpose, and the browser logs
+  // those as resource-load failures. Every other console error is a real fault and
+  // fails the run, same as an uncaught exception.
+  if (/Failed to load resource/i.test(text)) resourceErrors.push(text);
+  else consoleErrors.push(text);
+});
 let fails = 0;
 let knownFails = 0;
 // known=true marks a check that fails on the framework, not on the store; it is
@@ -224,9 +233,8 @@ ok(quoteOptions.length > 0, 'shipping api quotes Giza', String(quoteOptions.leng
 
 await browser.close();
 for (const message of pageErrors) ok(false, 'no uncaught page error', message);
-console.log(pageErrors.length || consoleErrors.length
-  ? 'ERRORS:\n' + pageErrors.concat(consoleErrors).join('\n')
-  : 'no page or console errors');
+for (const message of consoleErrors) ok(false, 'no console errors beyond the deliberate resource failures', message);
+if (resourceErrors.length) console.log('deliberate resource-load failures: ' + resourceErrors.length);
 console.log(fails === 0 ? 'ALL PASS' + (knownFails ? ' (' + knownFails + ' known framework failures)' : '') : fails + ' FAILURES');
 // A printed failure that exits 0 is a false green: CI must see the exit code.
 process.exit(fails > 0 ? 1 : 0);
