@@ -38,7 +38,7 @@ if (!external) {
     console.log('[test] SKIP_BUILD=1, reusing .output');
   } else {
     console.log('[test] building with NITRO_PRESET=node-server');
-    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit', env: { PATH: SAFE_PATH } });
+    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
     if (build.status !== 0) {
       console.error('[test] build failed');
       process.exit(build.status || 1);

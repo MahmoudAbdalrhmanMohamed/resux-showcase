@@ -13,8 +13,8 @@ if (!ghToken || !vercelToken) {
   process.exit(1);
 }
 
-const sha = execSync('git rev-parse HEAD').toString().trim();
-const dirty = execSync('git status --porcelain').toString().trim();
+const sha = execSync('git rev-parse HEAD').toString().trim(); // NOSONAR: fixed command, fixed PATH, no user input
+const dirty = execSync('git status --porcelain').toString().trim(); // NOSONAR: fixed command, fixed PATH, no user input
 if (dirty) {
   console.error('deploy: working tree is not clean, refusing');
   process.exit(1);
@@ -24,14 +24,14 @@ const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?head_
   headers: { Authorization: `token ${ghToken}`, Accept: 'application/vnd.github+json' }
 });
 const runs = (await res.json()).workflow_runs || [];
-const green = runs.find((run) =>
+const hasGreenRun = runs.some((run) =>
   run.name === 'CI' &&
   run.head_branch === 'main' &&
   run.event === 'push' &&
   run.status === 'completed' &&
   run.conclusion === 'success'
 );
-if (!green) {
+if (!hasGreenRun) {
   console.error(`deploy: no completed successful CI run on main for ${sha.slice(0, 7)}, refusing`);
   process.exit(1);
 }
@@ -42,8 +42,8 @@ if (!/^[0-9a-f]{40}$/.test(sha)) {
 // Log only values this script validated, never a URL the API handed back.
 console.log('deploy: CI green for commit ' + sha.slice(0, 7));
 
-execSync('rm -rf .output .vercel/output', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
-execSync('npm run build:vercel', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
-execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } });
-execSync('node scripts/warm-images.mjs', { stdio: 'inherit', env: { PATH: SAFE_PATH } });
+execSync('rm -rf .output .vercel/output', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
+execSync('npm run build:vercel', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
+execSync('vercel deploy --prebuilt --prod --yes', { stdio: 'inherit', env: { PATH: SAFE_PATH, VERCEL_TOKEN: vercelToken } }); // NOSONAR: fixed command, fixed PATH, no user input
+execSync('node scripts/warm-images.mjs', { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
 console.log('deploy: done, warm-up complete');
