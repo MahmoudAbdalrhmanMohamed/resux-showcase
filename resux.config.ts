@@ -2,20 +2,35 @@ export default defineResuxConfig({
   deploy: {
     target: "auto"
   },
-  modules: [
-    "resux:security",
-    "resux:performance"
-  ],
+  css: ["/assets/css/main.css"],
+  modules: ["resux:security", "resux:performance"],
+  router: {
+    viewTransition: true
+  },
   app: {
     head: {
+      htmlAttrs: { lang: "en" },
+      title: "NŪN — objects made slowly in Cairo",
+      meta: [
+        {
+          name: "description",
+          content:
+            "NŪN is a Cairo studio making stoneware, linen and brass objects in small batches. Made in Egypt, shipped worldwide."
+        },
+        { name: "theme-color", content: "#f4f0e8" },
+        { property: "og:site_name", content: "NŪN" },
+        { property: "og:type", content: "website" }
+      ],
       link: [
-        { rel: "stylesheet", href: "/styles.css" }
+        { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+        { rel: "preload", href: "/fonts/instrument-serif-400.woff2", as: "font", type: "font/woff2", crossorigin: "" },
+        { rel: "preload", href: "/fonts/inter-tight-var.woff2", as: "font", type: "font/woff2", crossorigin: "" }
       ]
     }
   },
   runtimeConfig: {
     public: {
-      appName: "Showcase"
+      appName: "NŪN"
     }
   }
 })

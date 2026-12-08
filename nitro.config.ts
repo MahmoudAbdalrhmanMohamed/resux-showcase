@@ -10,10 +10,14 @@ function getServerPlugins(): string[] {
 }
 
 export default {
+  alias: {
+    "@": process.cwd(),
+    "~": process.cwd()
+  },
   compatibilityDate: "2026-05-02",
   // Resux uses top-level /plugins, /modules, and /middleware for app features.
   // Nitro auto-scans these folders too, so exclude only top-level Resux folders.
-  ignore: ["./plugins/**", "./modules/**", "./middleware/**"],
+  ignore: ["./plugins/**", "./modules/**", "./middleware/**", "api/**", "routes/**"],
   // Keep Nitro discovery scoped to the generated adapter directory and server directory.
   scanDirs: [".resux-nitro", "server"],
   plugins: getServerPlugins(),
@@ -80,7 +84,7 @@ export default {
       headers: {
         "cache-control": "public, max-age=31536000, immutable"
       }
-    },
+    },    "/__resux/runtime/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
     "/api/**": {
       headers: {
         "cache-control": "no-store"

@@ -1,27 +1,35 @@
-# Resux showcase
+# NŪN — a storefront built on Resux
 
-A small shop built with [Resux](https://github.com/MahmoudAbdalrhmanMohamed/resux). It exercises server rendering, resumable handlers, components and slots, native events, client navigation, API routes and the deploy targets.
+A working store for a fictional Cairo studio, built on [Resux](https://github.com/MahmoudAbdalrhmanMohamed/resux). It exists to exercise the framework the way a real shop does: server-rendered pages, dynamic routes, several API calls per page, server-authoritative pricing, and interactive filtering that runs in the browser without a full page load.
 
 ```sh
 npm install
-npm run dev      # dev server on http://localhost:3000
-npm run build    # production build
-npm run start    # serve the build
+npm run dev      # http://localhost:3000
+npm run build
+npm start
 ```
 
-## What it covers
+## Pages
 
-- Pages and layout: home, products, product detail (dynamic route), cart, about, error page.
-- Components: `Panel` (named slots), `ProductCard` (props, emit, scoped slot), `Pill`, `Promo` (created in the browser inside `v-if`).
-- State: local refs, `useGlobalState` for the cart, a Vue island.
-- Server: `/api/products`, `/api/orders` (POST), middleware, plugins.
-- Deploy targets: set `deploy.target` in `resux.config.ts` (`node`, `static`, `vercel`, `netlify`, `cloudflare`).
+| Route | What it does |
+| --- | --- |
+| `/` | Hero, new arrivals (`/api/products`), collections (`/api/collections`), journal (`/api/journal`), catalogue counts (`/api/facets`) |
+| `/shop` | Catalogue with category, price and collection filters plus five sort orders. Filters refetch `/api/products` in the browser and patch the grid without a navigation |
+| `/shop/[slug]` | Dynamic product page: product, related objects and reviews from three separate endpoints |
+| `/cart` | Line items repriced by the server on every change (`POST /api/cart/price`), promo codes (`POST /api/promo`) |
+| `/checkout` | Shipping quotes per city (`POST /api/shipping/quote`), server-side validation and order creation (`POST /api/checkout`) |
+| `/order/[id]` | Order confirmation and tracking, read back from `/api/orders/:id` |
+| `/account` | Order history by email (`/api/orders?email=`) — try `demo@nun.studio` |
+| `/journal`, `/journal/[slug]` | Editorial pages from the same API |
+| `/collections`, `/studio` | Collection landing pages and the studio story |
 
-## End-to-end check
+## Notes on the build
 
-`e2e/e2e.mjs` drives the built app with Playwright (home counter resume, client-created components, cart flow, checkout, direct load of a dynamic route). Run `npm run build`, then adapt the Chromium path at the top of the script and run it with Node.
+- Prices, discounts, shipping and order totals are computed only on the server (`server/utils/pricing.ts`). The client displays what the server returns; it never calculates a total.
+- The catalogue lives in `server/utils/catalog.ts`. Orders live in memory (`server/utils/store.ts`) with two seeded demo orders, so the account page has something to show before you place one.
+- Design tokens and every component style are in `assets/css/main.css`; the type is Instrument Serif and Inter Tight, self-hosted from `public/fonts`.
+- Product photography is generated for the demo and stored as WebP in `public/images`, with per-image dimensions and blur placeholders in `shared/images.ts`.
 
-## Notes
+## Domain types
 
-- `$fetch` does not serialize object bodies. The app sends `JSON.stringify(...)` with a `content-type` header.
-- Tested with `resuxjs` 1.4.2. Node 22.19 or newer.
+`types/store.d.ts` declares the store's types globally. Resux compiles each page's setup into a resumable scope and returns its imports with that scope, so a `import type` in a `.vue` file becomes an undefined binding at runtime; ambient types avoid that path entirely.

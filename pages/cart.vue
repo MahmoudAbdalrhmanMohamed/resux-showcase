@@ -1,34 +1,167 @@
 <script setup lang="ts">
-const cart = useGlobalState<number[]>("cart", () => [])
-const { data } = await useAsyncData("cart-products", () => $fetch<{ id: number, name: string, price: number }[]>("/api/products"))
-const email = ref("")
-const result = ref("")
-const lines = computed(() => cart.value.map((id, index) => ({ key: index, ...(data.value ?? []).find((p) => p.id === id) })))
-const total = computed(() => lines.value.reduce((sum, line) => sum + Number(line.price ?? 0), 0))
-function removeLine(index: number) { cart.value = cart.value.filter((_, i) => i !== index) }
-async function checkout() {
+
+import { cartPayload, removeItem, setItemQty } from "~/composables/useCart"
+import { formatPrice, plural } from "~/utils/format"
+import { imageSrc, images } from "~/shared/images"
+
+const items = useGlobalState<CartItem[]>("cart", () => [])
+const promo = useGlobalState<string>("cart-promo", () => "")
+const payload = computed(() => cartPayload(items.value))
+const pricing = ref<CartPricing | null>(null)
+const busy = ref(false)
+const promoInput = ref(promo.value)
+const promoMessage = ref("")
+let timer: ReturnType<typeof setTimeout> | null = null
+
+async function price() {
+  busy.value = true
   try {
-    const res = await $fetch<{ orderId: string }>("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.value, total: total.value, lines: lines.value.length }) })
-    result.value = "Order " + res.orderId
-    cart.value = []
-  } catch (error: unknown) {
-    const err = error as { statusMessage?: string; message?: string }
-    result.value = "Failed: " + String(err.statusMessage ?? err.message ?? "error")
+    pricing.value = await $fetch<CartPricing>("/api/cart/price", {
+      method: "POST",
+      body: { items: payload.value, promo: promo.value }
+    })
+  } finally {
+    busy.value = false
   }
 }
-useSeoMeta({ title: "Cart" })
+
+const initial = await useAsyncData("cart:pricing", () =>
+  $fetch<CartPricing>("/api/cart/price", {
+    method: "POST",
+    body: { items: payload.value, promo: promo.value }
+  })
+)
+pricing.value = initial.data.value ?? null
+
+function schedule() {
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(price, 180)
+}
+
+function changeQty(slug: string, finish: string, qty: number) {
+  items.value = setItemQty(items.value, slug, finish, qty)
+  schedule()
+}
+
+function drop(slug: string, finish: string) {
+  items.value = removeItem(items.value, slug, finish)
+  schedule()
+}
+
+async function applyPromo() {
+  const code = promoInput.value.trim()
+  if (!code) return
+  const result = await $fetch<{ valid: boolean, message: string }>("/api/promo", {
+    method: "POST",
+    body: { code, subtotal: pricing.value?.subtotal ?? 0 }
+  })
+  promoMessage.value = result.message
+  if (result.valid) {
+    promo.value = code.toUpperCase()
+    await price()
+  } else {
+    promo.value = ""
+    await price()
+  }
+}
+
+function dropPromo() {
+  promo.value = ""
+  promoInput.value = ""
+  promoMessage.value = ""
+  price()
+}
+
+useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen." })
 </script>
 
 <template>
-  <main class="page">
-    <h1>Cart</h1>
-    <p id="empty" v-if="lines.length === 0">Cart is empty</p>
-    <ul id="lines">
-      <li v-for="line in lines" :key="line.key"><span class="ln">{{ line.name }}</span> <button class="rm" @click="removeLine(line.key)">remove</button></li>
-    </ul>
-    <p id="total">Total ${{ total }}</p>
-    <input id="email" v-model="email" placeholder="email" />
-    <button id="checkout" @click="checkout">Checkout</button>
-    <p id="result">{{ result }}</p>
-  </main>
+  <div class="wrap">
+    <div class="shop-head">
+      <p class="eyebrow">Cart</p>
+      <h1 class="h1">Your objects</h1>
+    </div>
+
+    <div class="empty" v-if="items.length === 0">
+      <h2 class="h2">Nothing in the cart yet</h2>
+      <p class="muted">Start with a bowl, or with whatever you came for.</p>
+      <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
+    </div>
+
+    <div class="cart" v-else>
+      <div :class="{ 'is-loading': busy }">
+        <article class="line" v-for="line in pricing?.lines || []" :key="line.slug + line.finish">
+          <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
+            <ResuxLink :to="'/shop/' + line.slug">
+              <img :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
+            </ResuxLink>
+          </div>
+          <div class="line__body">
+            <div class="line__top">
+              <ResuxLink class="line__name" :to="'/shop/' + line.slug">{{ line.name }}</ResuxLink>
+              <span class="line__price">{{ formatPrice(line.lineTotal) }}</span>
+            </div>
+            <span class="small muted">{{ line.finish }} · {{ formatPrice(line.unitPrice) }} each</span>
+            <div class="line__controls">
+              <QtyStepper
+                :key="line.slug + line.finish"
+                :qty="line.qty"
+                :label="'Quantity of ' + line.name"
+                @change="changeQty(line.slug, line.finish, $event)"
+              />
+              <button class="line__remove" type="button" @click="drop(line.slug, line.finish)">Remove</button>
+            </div>
+          </div>
+        </article>
+
+        <p class="small muted" style="margin-top: 18px">
+          Prices include VAT. Delivery is calculated from the studio, not from a warehouse.
+        </p>
+      </div>
+
+      <aside class="summary">
+        <h2 class="h3">Summary</h2>
+
+        <div class="summary__row">
+          <span>Subtotal ({{ pricing?.itemCount || 0 }} {{ plural(pricing?.itemCount || 0, "object", "objects") }})</span>
+          <span>{{ formatPrice(pricing?.subtotal || 0) }}</span>
+        </div>
+
+        <div class="summary__row" v-if="pricing && pricing.discount > 0">
+          <span>{{ pricing.promo?.label }}</span>
+          <span>− {{ formatPrice(pricing.discount) }}</span>
+        </div>
+
+        <div class="summary__row">
+          <span>Delivery</span>
+          <span>{{ pricing && pricing.shipping === 0 ? "Free" : formatPrice(pricing?.shipping || 0) }}</span>
+        </div>
+
+        <div class="summary__row" v-if="pricing && pricing.freeShippingGap > 0">
+          <span class="small muted">Add {{ formatPrice(pricing.freeShippingGap) }} for free delivery</span>
+        </div>
+
+        <div class="summary__row summary__row--total">
+          <span>Total</span>
+          <strong>{{ formatPrice(pricing?.total || 0) }}</strong>
+        </div>
+
+        <form class="promo-row" @submit.prevent="applyPromo" v-if="!pricing?.promo">
+          <input
+            class="input input--mono"
+            type="text"
+            v-model="promoInput"
+            placeholder="Promo code"
+            aria-label="Promo code"
+          />
+          <button class="btn btn--line" type="submit">Apply</button>
+        </form>
+        <button class="line__remove" type="button" v-else @click="dropPromo">Remove code</button>
+        <p class="small muted" v-if="promoMessage">{{ promoMessage }}</p>
+
+        <ResuxLink to="/checkout" class="btn btn--ink btn--block">Checkout</ResuxLink>
+        <ResuxLink to="/shop" class="link-quiet small" style="justify-self: center">Keep looking</ResuxLink>
+      </aside>
+    </div>
+  </div>
 </template>

@@ -1,23 +1,57 @@
 <script setup lang="ts">
-const props = defineProps<{ name: string, price: number, blurb: string }>()
+
+import { addItem } from "~/composables/useCart"
+import { formatPrice } from "~/utils/format"
+import { imageSrc, images } from "~/shared/images"
+
+const props = defineProps<{ product: Product, priority?: boolean }>()
 const emit = defineEmits(["add"])
-const added = ref(0)
-function add() {
-  added.value++
+const items = useGlobalState<CartItem[]>("cart", () => [])
+const added = ref(false)
+let timer: ReturnType<typeof setTimeout> | null = null
+
+function quickAdd() {
+  items.value = addItem(items.value, props.product.slug, props.product.finishes[0]?.name || "Natural", 1)
   emit("add")
+  added.value = true
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(() => {
+    added.value = false
+  }, 1600)
 }
 </script>
 
 <template>
   <article class="card">
-    <h3>{{ props.name }}</h3>
-    <p class="blurb">{{ props.blurb }}</p>
-    <p class="price">${{ props.price }}</p>
-    <div class="row">
-      <button class="add" @click="add">Add ({{ added }})</button>
-      <slot name="actions" :price="props.price">
-        <span class="muted">no extras</span>
-      </slot>
+    <div class="card__media" :style="{ backgroundColor: images[props.product.image].tone }">
+      <ResuxLink :to="'/shop/' + props.product.slug" :aria-label="props.product.name">
+        <img
+          :src="imageSrc(props.product.image)"
+          :width="images[props.product.image].w"
+          :height="images[props.product.image].h"
+          :alt="props.product.name"
+          :loading="props.priority ? 'eager' : 'lazy'"
+          decoding="async"
+        />
+      </ResuxLink>
+      <span class="card__flag" v-if="props.product.badge">{{ props.product.badge }}</span>
+      <button
+        class="card__add"
+        :class="{ 'is-added': added }"
+        type="button"
+        @click="quickAdd"
+        :aria-label="'Add ' + props.product.name + ' to cart'"
+      >
+        {{ added ? "Added" : "Add" }}
+      </button>
+    </div>
+
+    <div class="card__meta">
+      <span class="card__cat">{{ props.product.categoryLabel }}</span>
+      <div class="card__row">
+        <ResuxLink class="card__name" :to="'/shop/' + props.product.slug">{{ props.product.name }}</ResuxLink>
+        <span class="card__price">{{ formatPrice(props.product.price) }}</span>
+      </div>
     </div>
   </article>
 </template>
