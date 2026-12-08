@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { addItem } from "~/composables/useCart"
+import { addItem, readStoredCart, writeStoredCart } from "~/composables/useCart"
 import { formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
@@ -11,7 +11,9 @@ const added = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 
 function quickAdd() {
-  items.value = addItem(items.value, props.product.slug, props.product.finishes[0]?.name || "Natural", 1)
+  const base = items.value.length > 0 ? items.value : readStoredCart()
+  items.value = addItem(base, props.product.slug, props.product.finishes[0]?.name || "Natural", 1)
+  writeStoredCart(items.value)
   emit("add")
   added.value = true
   if (timer) clearTimeout(timer)

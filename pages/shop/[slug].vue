@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { addItem } from "~/composables/useCart"
+import { addItem, readStoredCart, writeStoredCart } from "~/composables/useCart"
 import { formatDate, formatPrice, plural } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
@@ -38,7 +38,9 @@ function chooseFinish(name: string) {
 
 function addToCart() {
   if (!product.value) return
-  items.value = addItem(items.value, product.value.slug, finish.value, qty.value)
+  const base = items.value.length > 0 ? items.value : readStoredCart()
+  items.value = addItem(base, product.value.slug, finish.value, qty.value)
+  writeStoredCart(items.value)
   added.value = true
   if (timer) clearTimeout(timer)
   timer = setTimeout(() => {

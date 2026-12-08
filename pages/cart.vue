@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { cartPayload, removeItem, setItemQty } from "~/composables/useCart"
+import { cartPayload, readStoredCart, readStoredPromo, removeItem, setItemQty, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
 import { formatPrice, plural } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
@@ -25,13 +25,24 @@ async function price() {
   }
 }
 
-const initial = await useAsyncData("cart:pricing", () =>
-  $fetch<CartPricing>("/api/cart/price", {
-    method: "POST",
-    body: { items: payload.value, promo: promo.value }
-  })
-)
-pricing.value = initial.data.value ?? null
+const ready = ref(false)
+
+onMounted(async () => {
+  // The cart belongs to this browser, so it is read here and not on the server.
+  items.value = readStoredCart()
+  promo.value = readStoredPromo()
+  promoInput.value = promo.value
+  ready.value = true
+  await price()
+})
+
+watch(items, (next) => {
+  if (ready.value) writeStoredCart(next)
+})
+
+watch(promo, (next) => {
+  if (ready.value) writeStoredPromo(next)
+})
 
 function schedule() {
   if (timer) clearTimeout(timer)
@@ -82,13 +93,13 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
       <h1 class="h1">Your objects</h1>
     </div>
 
-    <div class="empty" v-if="items.length === 0">
+    <div class="empty" v-if="ready && items.length === 0">
       <h2 class="h2">Nothing in the cart yet</h2>
       <p class="muted">Start with a bowl, or with whatever you came for.</p>
       <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
     </div>
 
-    <div class="cart" v-else>
+    <div class="cart" v-else-if="ready">
       <div :class="{ 'is-loading': busy }">
         <article class="line" v-for="line in pricing?.lines || []" :key="line.slug + line.finish">
           <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">

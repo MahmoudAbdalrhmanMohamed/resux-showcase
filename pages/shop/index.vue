@@ -49,14 +49,19 @@ const heading = computed(() => {
   return "All objects"
 })
 
+let requestId = 0
+
 async function refresh() {
+  // Two quick filter clicks can land out of order; only the newest answer may win.
+  const id = ++requestId
   loading.value = true
   try {
     const result = await $fetch<ProductListResult>(listUrl())
+    if (id !== requestId) return
     items.value = result.items
     total.value = result.total
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 

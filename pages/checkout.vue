@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { cartPayload } from "~/composables/useCart"
+import { cartPayload, readStoredCart, readStoredPromo, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
 import { formatPrice } from "~/utils/format"
 
 const router = useRouter()
@@ -11,6 +11,8 @@ const payload = computed(() => cartPayload(items.value))
 function clear() {
   items.value = []
   promo.value = ""
+  writeStoredCart([])
+  writeStoredPromo("")
 }
 
 const pricing = ref<CartPricing | null>(null)
@@ -53,8 +55,16 @@ async function loadShipping() {
   }
 }
 
-await loadPricing()
-await loadShipping()
+const ready = ref(false)
+
+onMounted(async () => {
+  // The cart lives in this browser, so the order is priced from it after mount.
+  items.value = readStoredCart()
+  promo.value = readStoredPromo()
+  ready.value = true
+  await loadPricing()
+  await loadShipping()
+})
 
 const chosen = computed(() => options.value.find((option) => option.id === shipping.value) || null)
 const total = computed(
@@ -106,13 +116,13 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
       <p class="lede">Cash on delivery or card at the door. We email a receipt the moment the order lands.</p>
     </div>
 
-    <div class="empty" v-if="items.length === 0">
+    <div class="empty" v-if="ready && items.length === 0">
       <h2 class="h2">The cart is empty</h2>
       <p class="muted">There is nothing to check out yet.</p>
       <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
     </div>
 
-    <div class="checkout" v-else>
+    <div class="checkout" v-else-if="ready">
       <form @submit.prevent="placeOrder">
         <section class="step" style="border-top: 0">
           <div class="step__head">

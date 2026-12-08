@@ -49,3 +49,48 @@ export function cartPayload(items: CartItem[]): CartItemInput[] {
   for (const item of items) payload.push({ slug: item.slug, qty: item.qty, finish: item.finish })
   return payload
 }
+
+const STORAGE_KEY = "nun-cart-v1"
+const PROMO_KEY = "nun-promo-v1"
+
+export function readStoredCart(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    const items: CartItem[] = []
+    for (const entry of Array.isArray(parsed) ? parsed : []) {
+      if (!entry || typeof entry.slug !== "string") continue
+      const qty = Math.max(1, Math.min(20, Math.floor(Number(entry.qty) || 1)))
+      items.push({ slug: entry.slug, qty, finish: String(entry.finish || "") })
+    }
+    return items
+  } catch {
+    return []
+  }
+}
+
+export function writeStoredCart(items: CartItem[]): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+  } catch {
+    /* storage full or blocked: the cart still works for this document */
+  }
+}
+
+export function readStoredPromo(): string {
+  try {
+    return window.localStorage.getItem(PROMO_KEY) || ""
+  } catch {
+    return ""
+  }
+}
+
+export function writeStoredPromo(code: string): void {
+  try {
+    if (code) window.localStorage.setItem(PROMO_KEY, code)
+    else window.localStorage.removeItem(PROMO_KEY)
+  } catch {
+    /* ignore */
+  }
+}
