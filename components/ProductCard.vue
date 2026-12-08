@@ -6,7 +6,7 @@ import { imageSrc, images } from "~/shared/images"
 
 const props = defineProps<{ product: Product, priority?: boolean }>()
 const emit = defineEmits(["add"])
-const items = useGlobalState<CartItem[]>("cart", () => [])
+const items = useGlobalState<CartItem[]>("cart")
 const added = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 

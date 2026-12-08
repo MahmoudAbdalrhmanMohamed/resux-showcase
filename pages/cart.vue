@@ -4,8 +4,8 @@ import { cartPayload, readStoredCart, readStoredPromo, removeItem, setItemQty, w
 import { formatPrice, plural } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
-const items = useGlobalState<CartItem[]>("cart", () => [])
-const promo = useGlobalState<string>("cart-promo", () => "")
+const items = useGlobalState<CartItem[]>("cart")
+const promo = useGlobalState<string>("cart-promo")
 const payload = computed(() => cartPayload(items.value))
 const pricing = ref<CartPricing | null>(null)
 const busy = ref(false)

@@ -4,8 +4,8 @@ import { cartPayload, readStoredCart, readStoredPromo, writeStoredCart, writeSto
 import { formatPrice } from "~/utils/format"
 
 const router = useRouter()
-const items = useGlobalState<CartItem[]>("cart", () => [])
-const promo = useGlobalState<string>("cart-promo", () => "")
+const items = useGlobalState<CartItem[]>("cart")
+const promo = useGlobalState<string>("cart-promo")
 const payload = computed(() => cartPayload(items.value))
 
 function clear() {

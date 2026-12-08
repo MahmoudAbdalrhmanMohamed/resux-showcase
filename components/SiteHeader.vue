@@ -1,7 +1,7 @@
 <script setup lang="ts">
 
-import { countItems } from "~/composables/useCart"
-const items = useGlobalState<CartItem[]>("cart", () => [])
+import { countItems, readStoredCart } from "~/composables/useCart"
+const items = useGlobalState<CartItem[]>("cart", () => readStoredCart())
 const count = computed(() => countItems(items.value))
 const open = ref(false)
 
