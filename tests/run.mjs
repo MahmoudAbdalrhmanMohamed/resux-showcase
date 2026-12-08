@@ -36,10 +36,7 @@ if (!external) {
     console.log('[test] SKIP_BUILD=1, reusing .output');
   } else {
     console.log('[test] building with NITRO_PRESET=node-server');
-    const build = spawnSync('npm', ['run', 'build'], {
-      stdio: 'inherit',
-      env: { ...process.env, NITRO_PRESET: 'node-server' }
-    });
+    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit' });
     if (build.status !== 0) {
       console.error('[test] build failed');
       process.exit(build.status || 1);
@@ -55,25 +52,26 @@ if (!external) {
   buildId = randomUUID();
   server = spawn(process.execPath, [serverEntry], {
     stdio: 'inherit',
-    env: { ...process.env, PORT: String(port), NITRO_PORT: String(port), BUILD_ID: buildId }
+    env: { PORT: String(port), NITRO_PORT: String(port), BUILD_ID: buildId }
   });
   let exited = null;
   server.on('exit', (code, signal) => { exited = { code, signal }; });
 
-  const deadline = Date.now() + 60000;
+  const attempts = 240;
   let ready = false;
-  while (Date.now() < deadline) {
+  for (let i = 0; i < attempts && !ready; i += 1) {
     if (exited) {
       console.error(`[test] server exited before it was ready (code ${exited.code}, signal ${exited.signal})`);
       process.exit(1);
     }
     const status = await statusOf(base);
-    if (status && status.buildId === buildId) { ready = true; break; }
-    if (status && status.buildId !== buildId) {
+    if (status && status.buildId === buildId) ready = true;
+    else if (status && status.buildId !== buildId) {
       console.error('[test] the server answering /api/status is not the one this run started');
       process.exit(1);
+    } else {
+      await sleep(250);
     }
-    await sleep(250);
   }
   if (!ready) {
     console.error(`[test] server did not answer /api/status with build ${buildId} on ${base}`);
@@ -90,7 +88,7 @@ process.on('SIGTERM', () => { stop(); process.exit(143); });
 
 const flow = spawn(process.execPath, ['tests/flow.mjs'], {
   stdio: 'inherit',
-  env: { ...process.env, BASE_URL: base, PORT: String(port) }
+  env: { BASE_URL: base, PORT: String(port) }
 });
 const code = await new Promise((resolve) => flow.on('exit', resolve));
 stop();
