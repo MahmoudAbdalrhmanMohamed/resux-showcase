@@ -402,7 +402,55 @@ ok(filterLayout !== null, 'filter panel renders its layout container');
 ok(filterLayout && filterLayout.display === 'grid', 'filter panel is a two-column grid', String(filterLayout && filterLayout.display));
 ok(filterLayout && /^240px /.test(filterLayout.columns), 'filter panel keeps its 240px sidebar column', String(filterLayout && filterLayout.columns));
 
-for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order']) {
+// The lab video page is the store's only ResuxVideo, and the element is what has to be
+// checked: a 200 on the file proves nothing about whether the media decoded.
+await page.goto(base + '/lab/video', { waitUntil: 'networkidle' });
+const shellCount = await page.locator('[data-rx-video-shell="true"]').count();
+ok(shellCount === 1, 'lab video page renders one player shell', String(shellCount));
+const media = await page.evaluate(async () => {
+  const video = document.querySelector('video');
+  if (!video) return { missing: true };
+  await new Promise((resolve) => {
+    if (video.readyState >= 1 || video.error) return resolve();
+    video.addEventListener('loadedmetadata', resolve, { once: true });
+    video.addEventListener('error', resolve, { once: true });
+    setTimeout(resolve, 8000);
+  });
+  return {
+    error: video.error ? video.error.code + ' ' + video.error.message : null,
+    readyState: video.readyState,
+    videoWidth: video.videoWidth,
+    videoHeight: video.videoHeight,
+    poster: video.getAttribute('poster'),
+    currentSrc: video.currentSrc.replace(location.origin, ''),
+  };
+});
+ok(media.missing !== true, 'lab video page renders a video element');
+ok(media.error === null, 'video element reports no media error', String(media.error));
+ok(media.readyState >= 1, 'video element reached readyState >= 1', String(media.readyState));
+ok(media.videoWidth > 0 && media.videoHeight > 0, 'video element decoded real dimensions', media.videoWidth + 'x' + media.videoHeight);
+ok(media.poster === '/images/carafe.webp', 'video element carries its poster', String(media.poster));
+ok(media.currentSrc === '/media/lab-video.mp4', 'video element loaded the clip it was given', String(media.currentSrc));
+
+// The path the framework change has to carry: a page with no video navigating client-side to one with a video.
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
+await page.click('a[href="/lab/video"]');
+await page.waitForSelector('[data-rx-video-shell="true"]', { timeout: 10000 }).catch(() => {});
+const navigated = await page.evaluate(async () => {
+  const video = document.querySelector('video');
+  if (!video) return { missing: true };
+  await new Promise((resolve) => {
+    if (video.readyState >= 1 || video.error) return resolve();
+    video.addEventListener('loadedmetadata', resolve, { once: true });
+    video.addEventListener('error', resolve, { once: true });
+    setTimeout(resolve, 8000);
+  });
+  return { error: video.error ? video.error.code : null, videoWidth: video.videoWidth };
+});
+ok(page.url().endsWith('/lab/video'), 'client navigation reaches the video page', page.url());
+ok(navigated.missing !== true && navigated.error === null && navigated.videoWidth > 0, 'video decodes after client-side navigation', JSON.stringify(navigated));
+
+for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order', '/lab/video']) {
   ok(await labNoindex(path), 'lab route is noindex: ' + path);
 }
 ok(!(await labNoindex('/shop')), 'shop page carries no noindex');
