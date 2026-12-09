@@ -26,3 +26,20 @@ jobs:
         run: npm test
         env:
           PORT: '3999'
+
+  # The store was red on `npm run typecheck` for hours and nothing noticed, because no job ran it. A type error is not
+  # a build failure here: Resux strips types without checking them, so this job is the only place a wrong type is caught.
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run prepare
+      - name: vue-tsc
+        run: npm run typecheck

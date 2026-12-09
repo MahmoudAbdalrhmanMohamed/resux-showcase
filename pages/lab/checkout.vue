@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useAsyncData } from "resuxjs"
 
-const { data } = await useAsyncData("lab-checkout", () => $fetch("/api/facets"))
+import type { Facets } from "~/types/store"
+
+const { data } = await useAsyncData("lab-checkout", () => $fetch<Facets>("/api/facets"))
 const cities = ["Cairo", "Giza", "Alexandria", "New Cairo", "Sheikh Zayed", "Mansoura", "Port Said", "Luxor", "Aswan"]
 
 const props = {

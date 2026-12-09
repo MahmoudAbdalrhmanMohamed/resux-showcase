@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useAsyncData, useRoute } from "resuxjs"
 
+import type { Order } from "~/types/store"
+
 const route = useRoute()
-const res = await useAsyncData("lab-confirm-plain", () => $fetch("/api/orders?email=demo@nun.studio"))
+const res = await useAsyncData("lab-confirm-plain", () => $fetch<{ orders: Order[] }>("/api/orders?email=demo@nun.studio"))
 const order = res.data.value?.orders?.[0] || null
 </script>
 

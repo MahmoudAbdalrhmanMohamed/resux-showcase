@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const res = await useAsyncData("lab-order", () => $fetch("/api/orders?email=demo@nun.studio"))
+
+import type { Order } from "~/types/store"
+const res = await useAsyncData("lab-order", () => $fetch<{ orders: Order[] }>("/api/orders?email=demo@nun.studio"))
 const order = res.data.value?.orders?.[0] || {
   id: "NUN-9B2RM",
   city: "Cairo",
