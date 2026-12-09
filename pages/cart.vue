@@ -137,9 +137,22 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
       <h1 class="h1">Your objects</h1>
     </div>
 
-    <div class="empty" v-if="ready && items.length === 0">
+    <!-- The cart lives in this browser, so the server cannot know it. Before the browser
+         has read it this page used to render nothing at all: a hard refresh showed a blank
+         body between the header and the footer, with no error to explain it. It now renders
+         the empty state, which is what most visitors have, and the browser replaces it with
+         the real cart as soon as it has read it. -->
+    <div class="empty" v-if="!ready || items.length === 0">
       <h2 class="h2">Nothing in the cart yet</h2>
       <p class="muted">Start with a bowl, or with whatever you came for.</p>
+      <noscript>
+        <p class="muted">
+          Your cart is kept in this browser, and this browser is not running scripts, so it
+          cannot be shown here. Write to the studio at
+          <a class="link-quiet" href="mailto:studio@nun.studio">studio@nun.studio</a> and we
+          will take the order by email.
+        </p>
+      </noscript>
       <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
     </div>
 
