@@ -30,7 +30,7 @@
 .plain-table td:last-child { text-align: right; }
 .plain-total td { font-weight: 600; border-bottom: 0; }
 .plain-ok, .plain-bad { margin-top: 12px; padding: 12px 14px; border: 1px solid; font-size: 0.9rem; }
-.plain-ok { border-color: #2f6b4f; color: #1f4a37; background: #f2f7f3; }
+.plain-ok { display: block; border-color: #2f6b4f; color: #1f4a37; background: #f2f7f3; }
 .plain-bad { border-color: #9c3b2f; color: #7a2a20; background: #fbf2f0; }
 /* Plain filter panel: details/summary, link lists, native range form. */
 .filter-layout { display: grid; grid-template-columns: 240px 1fr; gap: 32px; margin-top: 20px; }
@@ -83,7 +83,7 @@
    this grid. The grid won display, gap and max-width while the flex rule still supplied the
    margin and the input sizes, so neither was a duplicate of the other. Stated once, here,
    at the values the three plain lab pages rendered before. */
-.plain-form { display: grid; gap: 8px; max-width: 620px; align-items: flex-end; margin: 12px 0; }
+.plain-form { display: grid; gap: 8px; max-width: 620px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
 .plain-form label { display: grid; gap: 6px; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6459; margin-top: 10px; }
 .plain-form input { height: 44px; width: 150px; }
 .plain-form input, .plain-form select, .plain-form textarea { padding: 12px 14px; border: 1px solid #ddd6c9; background: #fff; font: inherit; }

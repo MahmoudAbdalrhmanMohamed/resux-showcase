@@ -364,6 +364,21 @@ for (const path of ['/lab/checkout-plain', '/lab/confirm-plain']) {
   ok(form && form.inputBox === '150x44', 'plain form inputs keep their size: ' + path, String(form && form.inputBox));
 }
 
+// The success notice is an <output> (native status role) rather than a <p role="status">, and
+// inline output is a different box from a block one: 408x43 against 620x48, which is a visible
+// reflow. Assert the box, not just the text.
+await page.goto(base + '/lab/confirm-plain?code=9B2RM', { waitUntil: 'networkidle' });
+const notice = await page.evaluate(() => {
+  const el = document.querySelector('.plain-ok');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  return { tag: el.tagName, role: el.getAttribute('role'), display: cs.display, box: Math.round(r.width) + 'x' + Math.round(r.height) };
+});
+ok(notice !== null, 'plain confirmation shows the accepted-code notice');
+ok(notice && notice.tag === 'OUTPUT' && notice.role === 'status', 'notice keeps an explicit status role', JSON.stringify(notice && [notice.tag, notice.role]));
+ok(notice && notice.display === 'block' && notice.box === '620x48', 'notice keeps its full-width block box', JSON.stringify(notice && [notice.display, notice.box]));
+
 // filters-plain draws no .plain-form; its layout is the two-column filter panel, which the
 // same dedupe could have flattened without any check noticing.
 await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
