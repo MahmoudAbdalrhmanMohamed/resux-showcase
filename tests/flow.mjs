@@ -507,6 +507,44 @@ for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain'
 }
 ok(!(await labNoindex('/shop')), 'shop page carries no noindex');
 
+// 15. A hard load must restore the cart itself, not only the copy around it. The pending state
+// made these pages look honest while the cart was still empty after a refresh, so these
+// assertions are on the cart's own numbers: the line, the subtotal and the total, plus the
+// checkout form and the order it would place. They are marked known while the page resumes on
+// interaction only; the fix is a per-page resume-at-load opt-in, and when it lands these go ok.
+const num = (value) => Number((String(value).match(/[\d,]+(?:\.\d+)?/) || ['0'])[0].replace(/,/g, ''));
+const hardCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const hard = await hardCtx.newPage();
+await hard.goto(base + '/', { waitUntil: 'networkidle' });
+const cardPrice = ((await hard.textContent('.card__price').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim();
+await hard.locator('.card__add').first().click();
+await hard.waitForTimeout(600);
+const badgeAfterAdd = ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim();
+await hard.goto(base + '/cart', { waitUntil: 'networkidle' });
+await hard.waitForTimeout(1200);
+const hardCart = {
+  badge: ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim(),
+  lines: await hard.locator('.line').count(),
+  subtotal: ((await hard.textContent('.summary__row').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim(),
+  total: ((await hard.textContent('.summary__row--total').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim(),
+  price: cardPrice
+};
+ok(badgeAfterAdd === '1', 'the quick add puts one object in the cart', badgeAfterAdd);
+ok(hardCart.lines === 1, 'a hard load of /cart restores the cart line', JSON.stringify(hardCart), true);
+ok(num(hardCart.subtotal) === num(cardPrice) && num(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart), true);
+ok(num(hardCart.total) >= num(cardPrice) && num(hardCart.total) > 0, 'a hard load of /cart restores the total', JSON.stringify(hardCart), true);
+await hard.goto(base + '/checkout', { waitUntil: 'networkidle' });
+await hard.waitForTimeout(1200);
+const hardCheckout = {
+  name: await hard.locator('#name').count(),
+  email: await hard.locator('#email').count(),
+  summaryLines: await hard.locator('.summary .spread').count(),
+  total: ((await hard.textContent('.summary__row--total').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim()
+};
+ok(hardCheckout.name === 1 && hardCheckout.email === 1, 'a hard load of /checkout shows the form', JSON.stringify(hardCheckout), true);
+ok(hardCheckout.summaryLines === 1 && num(hardCheckout.total) >= num(cardPrice), 'a hard load of /checkout shows the order it will place', JSON.stringify(hardCheckout), true);
+await hardCtx.close();
+
 await browser.close();
 for (const message of pageErrors) ok(false, 'no uncaught page error', message);
 for (const message of consoleErrors) ok(false, 'no console errors beyond the deliberate resource failures', message);
