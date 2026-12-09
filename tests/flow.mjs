@@ -197,6 +197,11 @@ await page.click('.buy-row .btn--ink');
 await page.waitForTimeout(800);
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(1200);
+// Known: the stored cart is intact (localStorage holds it, and /cart renders it after a hard
+// load), but the header badge follows resumed state only, so a page without resumeAtLoad renders
+// it empty on a fresh load. Proven on resuxjs 1.9.0: /cart hard load reads 1, /shop and a product
+// page read 0 with the same cart in storage. The fix is a store decision (resume every page, or
+// keep the cart where the server can render it), not a framework change.
 ok((await txt('.cart-link__count')) !== '0', 'cart survives a reload', await txt('.cart-link__count'), true);
 
 // 17. the APIs answer honestly
@@ -589,12 +594,12 @@ const hardCart = {
   price: cardPrice
 };
 ok(badgeAfterAdd === '1', 'the quick add puts one object in the cart', badgeAfterAdd);
-ok(hardCart.lines === 1 && hardLoadErrors.length === 0, 'a hard load of /cart resumes with no interaction and no page or console error', JSON.stringify({ ...hardCart, errors: hardLoadErrors }), true);
-ok(lastNum(hardCart.subtotal) === lastNum(cardPrice) && lastNum(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart), true);
+ok(hardCart.lines === 1 && hardLoadErrors.length === 0, 'a hard load of /cart resumes with no interaction and no page or console error', JSON.stringify({ ...hardCart, errors: hardLoadErrors }));
+ok(lastNum(hardCart.subtotal) === lastNum(cardPrice) && lastNum(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart));
 // Equality with subtotal minus discount plus delivery, not a lower bound: a doubled, stale or
 // wrongly-shipped total would still clear "at least the item price".
 const cartExpectedTotal = lastNum(hardCart.subtotal) - lastNum(hardCart.discount) + lastNum(hardCart.delivery);
-ok(lastNum(hardCart.total) === cartExpectedTotal && lastNum(hardCart.total) > 0, 'a hard load of /cart restores the total', JSON.stringify(hardCart) + ' expected ' + cartExpectedTotal, true);
+ok(lastNum(hardCart.total) === cartExpectedTotal && lastNum(hardCart.total) > 0, 'a hard load of /cart restores the total', JSON.stringify(hardCart) + ' expected ' + cartExpectedTotal);
 await hard.goto(base + '/checkout', { waitUntil: 'networkidle' });
 await hard.waitForTimeout(1200);
 const hardCheckout = {
@@ -607,8 +612,8 @@ const hardCheckout = {
   total: ((await hard.textContent('.summary__row--total').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim()
 };
 const checkoutExpectedTotal = lastNum(hardCheckout.subtotal) - lastNum(hardCheckout.discount) + lastNum(hardCheckout.delivery);
-ok(hardCheckout.name === 1 && hardCheckout.email === 1, 'a hard load of /checkout shows the form', JSON.stringify(hardCheckout), true);
-ok(hardCheckout.summaryLines === 1 && lastNum(hardCheckout.total) === checkoutExpectedTotal && lastNum(hardCheckout.total) > 0, 'a hard load of /checkout shows the order it will place', JSON.stringify(hardCheckout) + ' expected ' + checkoutExpectedTotal, true);
+ok(hardCheckout.name === 1 && hardCheckout.email === 1, 'a hard load of /checkout shows the form', JSON.stringify(hardCheckout));
+ok(hardCheckout.summaryLines === 1 && lastNum(hardCheckout.total) === checkoutExpectedTotal && lastNum(hardCheckout.total) > 0, 'a hard load of /checkout shows the order it will place', JSON.stringify(hardCheckout) + ' expected ' + checkoutExpectedTotal);
 await hardCtx.close();
 
 await browser.close();
