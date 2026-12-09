@@ -73,3 +73,9 @@
 .confirm-code [aria-hidden="true"] { display: flex; gap: 8px; }
 .confirm-code span[data-filled] { width: 42px; height: 52px; display: grid; place-items: center; border: 1px solid #ddd6c9; background: #fff; font-size: 1.1rem; }
 .confirm-code span[data-active="true"] { border-color: #1a1613; }
+/* RxTabs renders <div class="sheet-tabs"><div><button class="active">: the buttons
+   live one level down, so the flex row belongs on the inner div and the selected
+   state arrives as .active on the button. */
+.sheet-tabs > div { display: flex; gap: 20px; }
+.sheet-tabs button { all: unset; cursor: pointer; padding: 8px 0; font-size: 0.9rem; color: #6b6459; border-bottom: 2px solid transparent; }
+.sheet-tabs button.active { color: #1a1613; border-bottom-color: #1a1613; }

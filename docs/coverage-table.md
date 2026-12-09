@@ -25,6 +25,16 @@ island delta is measured against the 177.6 KB baseline, per page.
 | filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 107 ms category, 303 ms price form |
 | order sheet (stateful components) | 13 Rx components | island (lab only) | 410.3 KB, +232.7 KB | 76 ms tab, 30 ms menu, 47 ms dialog, 29 ms popover, 45 ms code check |
 
+Two caveats on the rows above:
+
+- The order sheet's tabs are blocked on a framework defect, not styled wrong. RxTabs
+  puts the trigger class on an inner wrapper, the same class fallthrough RxPopover
+  and RxDropdown have, so an `unstyled` consumer cannot reach the buttons from the
+  class it passed. The intended styling is in `assets/css/lab.css` and starts
+  applying when the framework fix lands; it is not hand-patched here.
+- LCP and the image measurements were taken on resuxjs 1.7.x. They have not been
+  re-measured on 1.8.0 and should not be read as current until they are.
+
 ## The structural point
 
 The ui layer is island-bound. No Rx component renders on a server-rendered page,
