@@ -10,6 +10,8 @@ const entered = String(route.query.code || "").trim().toUpperCase()
 const expected = order ? String(order.id).replace("NUN-", "") : ""
 const state = !entered ? "idle" : entered === expected ? "ok" : "wrong"
 const date = order ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : ""
+
+useSeoMeta({ title: "Lab: order confirmation plain — NŪN", robots: "noindex, nofollow" })
 </script>
 
 <template>

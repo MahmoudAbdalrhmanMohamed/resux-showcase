@@ -11,6 +11,8 @@ const props = {
   delivery: 90,
   freeFrom: 2500
 }
+
+useSeoMeta({ title: "Lab: checkout island — NŪN", robots: "noindex, nofollow" })
 </script>
 
 <template>

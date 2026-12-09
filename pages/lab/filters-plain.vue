@@ -35,6 +35,8 @@ function link(name: string, value: string): string {
 }
 
 
+
+useSeoMeta({ title: "Lab: filter panel plain — NŪN", robots: "noindex, nofollow" })
 </script>
 
 <template>

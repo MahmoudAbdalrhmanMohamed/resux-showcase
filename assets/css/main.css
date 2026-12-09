@@ -1999,3 +1999,21 @@ a.chip {
 .filter-results li { display: flex; justify-content: space-between; border-bottom: 1px solid #f1ece2; padding-bottom: 8px; }
 /* .section's shorthand padding would drop the gutter when both classes are used together. */
 .wrap.section { padding-left: var(--gutter); padding-right: var(--gutter); }
+/* Island order sheet: tabs, menu, popover, dialog, kbd, avatar. */
+.sheet { max-width: 640px; }
+.sheet-head { display: flex; gap: 14px; align-items: flex-start; }
+.sheet-avatar { width: 44px; height: 44px; border-radius: 50%; background: #e7e0d3; display: inline-block; flex: none; }
+.sheet-tabs { display: flex; gap: 18px; border-bottom: 1px solid #ece6da; margin: 8px 0 14px; }
+.sheet-tabs button { all: unset; cursor: pointer; padding: 8px 0; font-size: 0.9rem; color: #6b6459; border-bottom: 2px solid transparent; }
+.sheet-tabs button[aria-selected="true"], .sheet-tabs button.is-active { color: #1a1613; border-bottom-color: #1a1613; }
+.sheet-kbd { font-family: ui-monospace, monospace; border: 1px solid #ddd6c9; padding: 1px 6px; font-size: 0.8rem; }
+.sheet-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.sheet-menu, .sheet-pop { display: inline-block; position: relative; }
+.sheet-menu ul { position: absolute; z-index: 30; background: #fff; border: 1px solid #ece6da; list-style: none; margin: 6px 0 0; padding: 6px; min-width: 190px; }
+.sheet-menu li button { all: unset; cursor: pointer; display: block; padding: 8px 10px; font-size: 0.9rem; }
+.sheet-pop > div { position: absolute; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 260px; font-size: 0.85rem; }
+/* The popover and dropdown copy the trigger's class onto their content wrapper, so the
+   panel is a nested element of the same class. Position that, not the first child. */
+.sheet-pop .sheet-pop, .sheet-menu .sheet-menu { position: absolute; top: 100%; left: 0; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 280px; font-size: 0.85rem; }
+.sheet-menu .sheet-menu { list-style: none; margin: 6px 0 0; padding: 6px; min-width: 190px; }
+.sheet-menu .sheet-menu li button { all: unset; cursor: pointer; display: block; padding: 8px 10px; font-size: 0.9rem; }

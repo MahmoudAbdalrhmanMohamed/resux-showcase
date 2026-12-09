@@ -14,6 +14,8 @@ if (submitted) {
   if (!value("city")) errors.push("Choose the city for delivery.")
 }
 const done = submitted && errors.length === 0
+
+useSeoMeta({ title: "Lab: checkout plain — NŪN", robots: "noindex, nofollow" })
 </script>
 
 <template>
