@@ -53,9 +53,10 @@ Two caveats on the rows above:
 - The shop grid's first image is now `loading="eager"` with a priority hint: it is
   the LCP element, and a lazy LCP image delays discovery on a slow connection. The
   unthrottled A/B on localhost is noise (lazy 832 ms against eager 1,044 ms, medians
-  of five), so no speed-up is claimed for it here; the test that would show the
-  difference is the same probe under `THROTTLE=3g`, which is in `probes/lcp.mjs` and
-  still to be run.
+  of five), because there is no network latency for the hint to save. Under Fast 3G
+  (CDP, 1.6 Mbps down, 150 ms RTT, three samples each, same build otherwise) the
+  difference is real: **lazy 2,728 ms median against eager 1,352 ms, 1,376 ms off
+  `/shop`'s LCP**. The mechanism and the measurement now agree, and the fix ships.
 - The image measurements (framework image path against a static file) were taken on
   resuxjs 1.7.x and have not been re-measured on 1.8.0. They are not current.
 - The textarea gap is open and visible in a real flow: the plain checkout's
