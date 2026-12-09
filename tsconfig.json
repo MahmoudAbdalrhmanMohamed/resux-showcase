@@ -1,11 +1,13 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
     "skipLibCheck": true,
     "types": ["node", "resuxjs/globals"],
+    "baseUrl": ".",
+    "paths": { "~/*": ["./*"] },
     "lib": ["ES2022", "DOM"]
   },
   "include": ["**/*.ts", "**/*.vue", "env.d.ts"],

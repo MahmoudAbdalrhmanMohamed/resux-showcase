@@ -1,4 +1,6 @@
 
+import type { CartItemInput } from "~/types/store"
+
 export type CartItem = { slug: string; qty: number; finish: string }
 
 /** A minimal ref shape, so these helpers work on a useGlobalState ref without importing it. */

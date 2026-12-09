@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { Order } from "~/types/store"
+
 import { formatDate, formatPrice, plural } from "~/utils/format"
 
 const email = ref("")

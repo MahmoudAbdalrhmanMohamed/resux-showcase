@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { CartItem, Product } from "~/types/store"
+
 import { addItem, readStoredCart, writeStoredCart } from "~/composables/useCart"
 import { formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"

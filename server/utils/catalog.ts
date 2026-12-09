@@ -3,6 +3,8 @@
  * The studio catalogue. Prices are integer Egyptian pounds and include VAT.
  * Everything here is server-owned: pages never compute a price themselves.
  */
+import type { Category, Collection, JournalPost, Product, Review } from "~/types/store"
+
 export const products: Product[] = [
   {
     slug: "giza-vase",

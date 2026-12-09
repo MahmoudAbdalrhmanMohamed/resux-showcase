@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { Collection, Product, ProductListResult } from "~/types/store"
+
 import { formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 

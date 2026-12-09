@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { Facets, Product, ProductListResult } from "~/types/store"
+
 import { watch } from "vue"
 import { plural } from "~/utils/format"
 

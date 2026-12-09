@@ -1,3 +1,5 @@
+import type { CartItemInput, Order, OrderItem } from "~/types/store"
+
 import { findProduct } from "./catalog"
 
 /**
