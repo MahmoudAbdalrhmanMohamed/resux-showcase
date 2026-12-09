@@ -305,6 +305,78 @@ ok(labCeramics > 0 && labCeramics < 10, 'lab filter panel narrows by category li
 await page.goto(base + '/lab/filters-plain?max=300', { waitUntil: 'domcontentloaded' });
 ok((await page.locator('.notice--error').count()) === 1, 'lab filter panel renders its empty state');
 
+// 13. Computed style, not just presence. The lab.css dedupe at cc2bfb0 deleted two rules
+// that were overrides rather than duplicates: the gift-wrap switch lost its positioning and
+// the plain form lost its grid. Every check above stayed green, because presence, text and
+// class cannot see a rule disappear. These values can.
+await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
+const switchStyle = await page.evaluate(() => {
+  const sw = document.querySelector('.island-switch');
+  if (!sw) return null;
+  const knob = sw.querySelector('span');
+  if (!knob) return { noKnob: true };
+  const cs = getComputedStyle(sw);
+  const ks = getComputedStyle(knob);
+  const sr = sw.getBoundingClientRect();
+  const kr = knob.getBoundingClientRect();
+  return {
+    position: cs.position,
+    box: Math.round(sr.width) + 'x' + Math.round(sr.height),
+    background: cs.backgroundColor,
+    border: cs.borderTopWidth + ' ' + cs.borderTopStyle,
+    radius: cs.borderTopLeftRadius,
+    knobPosition: ks.position,
+    knobBox: Math.round(kr.width) + 'x' + Math.round(kr.height),
+    knobOffset: Math.round(kr.left - sr.left) + ',' + Math.round(kr.top - sr.top)
+  };
+});
+ok(switchStyle !== null && !switchStyle.noKnob, 'lab checkout draws the gift-wrap switch with its knob');
+ok(switchStyle && switchStyle.position === 'relative', 'switch is a positioned ancestor for its knob', String(switchStyle && switchStyle.position));
+ok(switchStyle && switchStyle.box === '46x26', 'switch track is 46x26', String(switchStyle && switchStyle.box));
+ok(switchStyle && switchStyle.background === 'rgb(221, 214, 201)', 'switch track is the sand colour', String(switchStyle && switchStyle.background));
+ok(switchStyle && switchStyle.border === '1px solid' && switchStyle.radius === '999px', 'switch track keeps its hairline border and pill radius', JSON.stringify(switchStyle && [switchStyle.border, switchStyle.radius]));
+ok(switchStyle && switchStyle.knobPosition === 'absolute' && switchStyle.knobBox === '20x20', 'knob is absolutely placed and 20x20', JSON.stringify(switchStyle && [switchStyle.knobPosition, switchStyle.knobBox]));
+ok(switchStyle && switchStyle.knobOffset === '3,3', 'knob sits 3,3 inside the track', String(switchStyle && switchStyle.knobOffset));
+
+const formStyle = () => page.evaluate(() => {
+  const form = document.querySelector('.plain-form');
+  if (!form) return null;
+  const label = form.querySelector('label');
+  const input = form.querySelector('input');
+  const cs = getComputedStyle(form);
+  const ls = label && getComputedStyle(label);
+  const ir = input && input.getBoundingClientRect();
+  return {
+    display: cs.display,
+    maxWidth: cs.maxWidth,
+    gap: cs.gap,
+    labelTransform: ls && ls.textTransform,
+    inputBox: ir && Math.round(ir.width) + 'x' + Math.round(ir.height)
+  };
+});
+for (const path of ['/lab/checkout-plain', '/lab/confirm-plain']) {
+  await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+  const form = await formStyle();
+  ok(form !== null, 'plain form renders: ' + path);
+  ok(form && form.display === 'grid', 'plain form is a grid: ' + path, String(form && form.display));
+  ok(form && form.maxWidth === '620px' && form.gap === '8px', 'plain form keeps its 620px column and 8px gap: ' + path, JSON.stringify(form && [form.maxWidth, form.gap]));
+  ok(form && form.labelTransform === 'uppercase', 'plain form labels stay uppercase: ' + path, String(form && form.labelTransform));
+  ok(form && form.inputBox === '150x44', 'plain form inputs keep their size: ' + path, String(form && form.inputBox));
+}
+
+// filters-plain draws no .plain-form; its layout is the two-column filter panel, which the
+// same dedupe could have flattened without any check noticing.
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
+const filterLayout = await page.evaluate(() => {
+  const el = document.querySelector('.filter-layout');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  return { display: cs.display, columns: cs.gridTemplateColumns };
+});
+ok(filterLayout !== null, 'filter panel renders its layout container');
+ok(filterLayout && filterLayout.display === 'grid', 'filter panel is a two-column grid', String(filterLayout && filterLayout.display));
+ok(filterLayout && /^240px /.test(filterLayout.columns), 'filter panel keeps its 240px sidebar column', String(filterLayout && filterLayout.columns));
+
 for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order']) {
   ok(await labNoindex(path), 'lab route is noindex: ' + path);
 }
