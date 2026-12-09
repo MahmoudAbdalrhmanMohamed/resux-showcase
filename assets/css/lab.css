@@ -79,3 +79,6 @@
 .sheet-tabs > div { display: flex; gap: 20px; }
 .sheet-tabs button { all: unset; cursor: pointer; padding: 8px 0; font-size: 0.9rem; color: #6b6459; border-bottom: 2px solid transparent; }
 .sheet-tabs button.active { color: #1a1613; border-bottom-color: #1a1613; }
+.plain-table caption { text-align: left; padding-bottom: 6px; }
+.plain-table th { text-align: left; font-weight: 500; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6459; padding: 6px 0; border-bottom: 1px solid #ece6da; }
+.plain-table th:last-child { text-align: right; }

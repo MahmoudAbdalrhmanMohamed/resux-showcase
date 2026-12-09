@@ -23,6 +23,10 @@ const date = order ? new Date(order.createdAt).toLocaleDateString("en-GB", { day
       <p class="small muted">Placed {{ date }} · shipping to {{ order.city }} · {{ order.eta }}</p>
 
       <table class="plain-table">
+        <caption class="small muted">What the order contains</caption>
+        <thead>
+          <tr><th scope="col">Object</th><th scope="col">Amount</th></tr>
+        </thead>
         <tbody>
           <tr v-for="item in order.items" :key="item.slug">
             <td>{{ item.name }} × {{ item.qty }}</td>
