@@ -1,5 +1,9 @@
 <script setup lang="ts">
 
+// The order is priced from the cart this browser holds, so a hard load has to read it before
+// paint instead of waiting for the first interaction. Per-page opt-in; other pages keep the default.
+definePageMeta({ resumeAtLoad: true })
+
 import type { CartItem, CartPricing, ShippingOption } from "~/types/store"
 
 import { cartPayload, readStoredCart, readStoredPromo, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
