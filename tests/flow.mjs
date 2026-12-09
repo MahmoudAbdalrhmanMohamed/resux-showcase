@@ -36,9 +36,13 @@ page.on('console', m => {
 });
 let fails = 0;
 let knownFails = 0;
+let xpasses = 0;
 // known=true marks a check that fails on the framework, not on the store; it is
-// reported separately so a real regression cannot hide behind it.
+// reported separately so a real regression cannot hide behind it. A known check that
+// starts passing is an XPASS and fails the run: the defect is fixed, so the flag now
+// hides the check, and the red is the instruction to remove it.
 const ok = (cond, label, extra='', known=false) => {
+  if (cond && known) { xpasses++; console.log('XPASS ' + label + '  remove its known flag: it passes now'); return; }
   if (cond) { console.log('ok    ' + label); return; }
   if (known) { knownFails++; console.log('known ' + label + '  ' + extra); return; }
   fails++;
@@ -512,9 +516,24 @@ ok(!(await labNoindex('/shop')), 'shop page carries no noindex');
 // assertions are on the cart's own numbers: the line, the subtotal and the total, plus the
 // checkout form and the order it would place. They are marked known while the page resumes on
 // interaction only; the fix is a per-page resume-at-load opt-in, and when it lands these go ok.
-const num = (value) => Number((String(value).match(/[\d,]+(?:\.\d+)?/) || ['0'])[0].replace(/,/g, ''));
+// Money is read from the last number in a row, because a row can start with something else: a
+// promo row reads "STUDIO10 − EGP 185", where the first number is the code, not the money.
+const lastNum = (value) => {
+  const found = String(value).match(/[\d,]+(?:\.\d+)?/g) || [];
+  return found.length === 0 ? 0 : Number(found[found.length - 1].replace(/,/g, ''));
+};
 const hardCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const hard = await hardCtx.newPage();
+// Same listeners as the main page. This is the page where a resume or hydration fault would
+// surface, so leaving it out of the "no uncaught page error" assertions would hide exactly the
+// failure these checks exist to catch.
+hard.on('pageerror', e => pageErrors.push('pageerror on the hard-load page ' + e.message));
+hard.on('console', m => {
+  if (m.type() !== 'error') return;
+  const text = m.text();
+  if (/Failed to load resource/i.test(text)) resourceErrors.push(text);
+  else consoleErrors.push(text);
+});
 await hard.goto(base + '/', { waitUntil: 'networkidle' });
 const cardPrice = ((await hard.textContent('.card__price').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim();
 await hard.locator('.card__add').first().click();
@@ -523,8 +542,9 @@ const badgeAfterAdd = ((await hard.textContent('.cart-link__count').catch(() => 
 await hard.goto(base + '/cart', { waitUntil: 'domcontentloaded' });
 // How long the customer waits between the page arriving and the cart lines being in the DOM, so
 // the decision about whether a brief fill-in is acceptable has a number on it rather than an
-// impression. Measured from first paint when the browser reports one, else from navigation.
-const navAt = Date.now();
+// impression. Measured from when the domcontentloaded goto resolved, and from first paint where
+// the browser reports one.
+const dclAt = Date.now();
 let cartLinesInDom = null;
 for (let i = 0; i < 60; i += 1) {
   const seen = await hard.evaluate(() => ({
@@ -535,7 +555,7 @@ for (let i = 0; i < 60; i += 1) {
   if (seen.lines > 0) {
     cartLinesInDom = {
       lines: seen.lines,
-      msAfterNavigation: Date.now() - navAt,
+      msAfterDCL: Date.now() - dclAt,
       pageMs: Math.round(seen.now),
       firstPaintMs: seen.firstPaint === null ? null : Math.round(seen.firstPaint),
       msAfterFirstPaint: seen.firstPaint === null ? null : Math.round(seen.now - seen.firstPaint)
@@ -544,34 +564,54 @@ for (let i = 0; i < 60; i += 1) {
   }
   await hard.waitForTimeout(100);
 }
-console.log('[measure] cart lines in the DOM after a hard load: ' + JSON.stringify(cartLinesInDom));
+console.log('[measure] cart lines in the DOM after a hard load: ' + (cartLinesInDom ? JSON.stringify(cartLinesInDom) : 'never appeared within 6 s'));
+// Rows are selected by their label, not by their position: the discount and free-delivery rows
+// come and go, so row order is not a contract.
+const rowByLabel = async (pattern) => {
+  for (const row of await hard.locator('.summary__row').all()) {
+    const text = ((await row.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    if (pattern.test(text)) return text;
+  }
+  return '';
+};
 const hardCart = {
   badge: ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim(),
   lines: await hard.locator('.line').count(),
-  subtotal: ((await hard.textContent('.summary__row').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim(),
+  subtotal: await rowByLabel(/^subtotal/i),
+  delivery: await rowByLabel(/^delivery/i),
+  discount: await rowByLabel(/−/),
   total: ((await hard.textContent('.summary__row--total').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim(),
   price: cardPrice
 };
 ok(badgeAfterAdd === '1', 'the quick add puts one object in the cart', badgeAfterAdd);
 ok(hardCart.lines === 1, 'a hard load of /cart restores the cart line', JSON.stringify(hardCart), true);
-ok(num(hardCart.subtotal) === num(cardPrice) && num(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart), true);
-ok(num(hardCart.total) >= num(cardPrice) && num(hardCart.total) > 0, 'a hard load of /cart restores the total', JSON.stringify(hardCart), true);
+ok(lastNum(hardCart.subtotal) === lastNum(cardPrice) && lastNum(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart), true);
+// Equality with subtotal minus discount plus delivery, not a lower bound: a doubled, stale or
+// wrongly-shipped total would still clear "at least the item price".
+const cartExpectedTotal = lastNum(hardCart.subtotal) - lastNum(hardCart.discount) + lastNum(hardCart.delivery);
+ok(lastNum(hardCart.total) === cartExpectedTotal && lastNum(hardCart.total) > 0, 'a hard load of /cart restores the total', JSON.stringify(hardCart) + ' expected ' + cartExpectedTotal, true);
 await hard.goto(base + '/checkout', { waitUntil: 'networkidle' });
 await hard.waitForTimeout(1200);
 const hardCheckout = {
   name: await hard.locator('#name').count(),
   email: await hard.locator('#email').count(),
   summaryLines: await hard.locator('.summary .spread').count(),
+  subtotal: await rowByLabel(/^subtotal/i),
+  delivery: await rowByLabel(/^delivery/i),
+  discount: await rowByLabel(/−/),
   total: ((await hard.textContent('.summary__row--total').catch(() => null)) ?? '').replace(/\s+/g, ' ').trim()
 };
+const checkoutExpectedTotal = lastNum(hardCheckout.subtotal) - lastNum(hardCheckout.discount) + lastNum(hardCheckout.delivery);
 ok(hardCheckout.name === 1 && hardCheckout.email === 1, 'a hard load of /checkout shows the form', JSON.stringify(hardCheckout), true);
-ok(hardCheckout.summaryLines === 1 && num(hardCheckout.total) >= num(cardPrice), 'a hard load of /checkout shows the order it will place', JSON.stringify(hardCheckout), true);
+ok(hardCheckout.summaryLines === 1 && lastNum(hardCheckout.total) === checkoutExpectedTotal && lastNum(hardCheckout.total) > 0, 'a hard load of /checkout shows the order it will place', JSON.stringify(hardCheckout) + ' expected ' + checkoutExpectedTotal, true);
 await hardCtx.close();
 
 await browser.close();
 for (const message of pageErrors) ok(false, 'no uncaught page error', message);
 for (const message of consoleErrors) ok(false, 'no console errors beyond the deliberate resource failures', message);
 if (resourceErrors.length) console.log('deliberate resource-load failures: ' + resourceErrors.length);
-console.log(fails === 0 ? 'ALL PASS' + (knownFails ? ' (' + knownFails + ' known framework failures)' : '') : fails + ' FAILURES');
-// A printed failure that exits 0 is a false green: CI must see the exit code.
-process.exit(fails > 0 ? 1 : 0);
+if (xpasses > 0) console.log(xpasses + ' XPASS: a known flag now passes, remove it');
+console.log(fails === 0 && xpasses === 0 ? 'ALL PASS' + (knownFails ? ' (' + knownFails + ' known framework failures)' : '') : fails + ' FAILURES' + (xpasses ? ', ' + xpasses + ' XPASS' : ''));
+// A printed failure that exits 0 is a false green: CI must see the exit code. An XPASS has to
+// fail too, otherwise a fixed defect keeps passing as "known" and nothing announces the fix.
+process.exit(fails > 0 || xpasses > 0 ? 1 : 0);
