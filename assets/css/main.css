@@ -2017,3 +2017,8 @@ a.chip {
 .sheet-pop .sheet-pop, .sheet-menu .sheet-menu { position: absolute; top: 100%; left: 0; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 280px; font-size: 0.85rem; }
 .sheet-menu .sheet-menu { list-style: none; margin: 6px 0 0; padding: 6px; min-width: 190px; }
 .sheet-menu .sheet-menu li button { all: unset; cursor: pointer; display: block; padding: 8px 10px; font-size: 0.9rem; }
+/* Unstyled verification code: one visually hidden input plus six display cells.
+   The cells carry data-filled and data-active; every pixel of the look is ours. */
+.confirm-code [aria-hidden="true"] { display: flex; gap: 8px; }
+.confirm-code span[data-filled] { width: 42px; height: 52px; display: grid; place-items: center; border: 1px solid #ddd6c9; background: #fff; font-size: 1.1rem; }
+.confirm-code span[data-active="true"] { border-color: #1a1613; }

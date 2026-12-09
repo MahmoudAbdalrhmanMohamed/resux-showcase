@@ -12,7 +12,7 @@ Numbers are from this repo's own probes (`node .probe/*.mjs` against a local
 | same checkout, plain | none (native HTML) | Resux page | 175.8 KB, +0 | 290 ms error, 225 ms confirmation |
 | order confirmation | none (native HTML) | Resux page | 175.8 KB, +0 | 314 ms code check |
 | filter panel | none (native HTML) | Resux page | 175.8 KB, +0 | 76 ms category, 241 ms price form |
-| order sheet (stateful components) | 13 Rx components | island (lab only) | 408.6 KB, +232.8 KB | 66 ms tab, 44 ms menu, 101 ms code check |
+| order sheet (stateful components) | 13 Rx components | island (lab only) | 408.6 KB, +232.8 KB | 36 ms tab, 20 ms menu, 31 ms dialog, 28 ms popover, 52 ms code check |
 
 Baseline for every row is the site's own 175.8 KB of scripts. The island delta is
 what the flow adds on top: the Vue runtime plus the island chunk.
@@ -39,3 +39,18 @@ RxPopover, RxSelect, RxSkeleton, RxSwitch, RxTabs, RxTextarea, RxTooltip,
 RxVerificationCode.
 
 Still unexercised: RxAutoAnimate, RxDatePicker, RxMotion, RxReveal.
+
+## Component notes from using them
+
+- `RxIcon` renders bracketed text, `[chevron-down]`, by design: icon.md:13 and :57
+  describe the ui package's icon as a placeholder primitive, not the SVG icon
+  system. The `data-icon-fallback` attribute belongs to `resuxjs/icons`. A store
+  with only the ui layer enabled gets bracket text for every icon.
+- `RxVerificationCode` renders one visually hidden input plus six display spans
+  carrying `data-filled` and `data-active`. With `unstyled` the input is the only
+  thing styled by default and the cells are bare, so every pixel of the look is
+  the app's. It also defaults to `mode="numeric"`, so typed letters are ignored
+  and a code with letters never fills.
+- With `unstyled`, `RxPopover` and `RxDropdown` copy the trigger's class onto
+  their own content wrapper, so the panel is a nested element of the same class
+  and inherits the trigger's positioning. Not in the docs.

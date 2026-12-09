@@ -92,13 +92,13 @@ async function verify() {
           <RxButton unstyled class="btn" @click="menuOpen = !menuOpen">More <RxIcon unstyled name="chevron-down" size="14px" /></RxButton>
         </template>
       </RxDropdown>
+      <RxButton unstyled class="btn" @click="helpOpen = true">Open the dialog</RxButton>
       <RxPopover unstyled class="sheet-pop" :open="helpOpen">
         <template #trigger>
           <RxButton unstyled class="btn" @click="helpOpen = !helpOpen">How codes work</RxButton>
         </template>
         <p>The studio gives the courier a matching code. No code, no box.</p>
       </RxPopover>
-      <RxButton unstyled class="btn" @click="helpOpen = true">Open the dialog</RxButton>
     </div>
     <p v-if="note" class="small" role="status">{{ note }}</p>
 
