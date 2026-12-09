@@ -1973,3 +1973,29 @@ a.chip {
 .island-switch[aria-checked="true"] { background: #1a1613; border-color: #1a1613; }
 .island-switch span { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 160ms ease; }
 .island-switch[aria-checked="true"] span { transform: translateX(20px); }
+/* Plain confirmation build: table, native form, server-rendered states. */
+.plain-confirm { max-width: 620px; }
+.plain-table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+.plain-table td { padding: 8px 0; border-bottom: 1px solid #ece6da; }
+.plain-table td:last-child { text-align: right; }
+.plain-total td { font-weight: 600; border-bottom: 0; }
+.plain-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+.plain-form label { display: grid; gap: 6px; font-size: 0.85rem; }
+.plain-form input { height: 44px; width: 150px; padding: 0 10px; border: 1px solid #ddd6c9; background: #fff; font: inherit; }
+.plain-ok, .plain-bad { margin-top: 12px; padding: 12px 14px; border: 1px solid; font-size: 0.9rem; }
+.plain-ok { border-color: #2f6b4f; color: #1f4a37; background: #f2f7f3; }
+.plain-bad { border-color: #9c3b2f; color: #7a2a20; background: #fbf2f0; }
+/* Plain filter panel: details/summary, link lists, native range form. */
+.filter-layout { display: grid; grid-template-columns: 240px 1fr; gap: 32px; margin-top: 20px; }
+@media (max-width: 760px) { .filter-layout { grid-template-columns: 1fr; } }
+.filter-panel details { border-bottom: 1px solid #ece6da; padding: 10px 0; }
+.filter-panel summary { cursor: pointer; font-family: var(--serif); font-size: 1.05rem; }
+.filter-panel ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.filter-panel a { color: #1a1613; text-decoration: none; font-size: 0.9rem; }
+.filter-panel a.is-on { text-decoration: underline; font-weight: 600; }
+.filter-range { display: grid; gap: 8px; margin-top: 10px; }
+.filter-range input[type="range"] { width: 100%; }
+.filter-results { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.filter-results li { display: flex; justify-content: space-between; border-bottom: 1px solid #f1ece2; padding-bottom: 8px; }
+/* .section's shorthand padding would drop the gutter when both classes are used together. */
+.wrap.section { padding-left: var(--gutter); padding-right: var(--gutter); }
