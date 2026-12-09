@@ -123,7 +123,12 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
          to leave the heading and the copy, then empty space where the form should be. The empty
          state appears only once the cart has been read and is genuinely empty. -->
     <div class="cart-pending" v-if="!ready">
-      <p class="muted">Your order is kept in this browser, and this browser is reading it now.</p>
+      <!-- Same rule as /cart: with scripts off, the live line would claim a read that cannot
+           happen, so the noscript style hides it and the explanation below stays. -->
+      <noscript>
+        <style>.cart-pending__live { display: none; }</style>
+      </noscript>
+      <p class="muted cart-pending__live">Your order is kept in this browser, and this browser is reading it now.</p>
       <noscript>
         <p class="muted">
           Your order is kept in this browser, and this browser is not running scripts, so it
