@@ -33,6 +33,7 @@ function quickAdd() {
           :height="images[props.product.image].h"
           :alt="props.product.name"
           :loading="props.priority ? 'eager' : 'lazy'"
+          :priority="props.priority"
           decoding="async"
         />
       </ResuxLink>

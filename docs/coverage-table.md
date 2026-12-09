@@ -1,0 +1,168 @@
+# Storefront coverage record
+
+Measured 9 December 2026 against **resuxjs 1.8.0**, on the `feat/ui-round1` branch,
+with a local `NITRO_PRESET=node-server` production build. Every number comes from
+this repo's own probes, now committed under `probes/`, run as
+`BASE=http://127.0.0.1:3999 node probes/<name>.mjs`.
+
+The latency column is wall-clock on the development machine used tonight (Chrome
+headless). It is comparative, not a lab figure, and the two machines disagree, so
+each pair below names the same flow and the same event:
+
+- checkout, empty submit to the error list: plain 407 ms here, 441 ms on the
+  reviewer's machine. The island row has no counterpart figure for that event, so
+  none is quoted.
+- checkout, valid submit to the confirmation: plain 290 ms here; the island's
+  equivalent, valid submit to the success alert, is 169 ms here and 188 ms on the
+  reviewer's machine.
+
+Treat the direction as the finding and the milliseconds as this machine's.
+
+## The trade, per flow
+
+Baseline: 177.6 KB of scripts on a page with no island (`/lab/checkout-plain`,
+five script requests). `/shop` itself loads 217.7 KB across six requests. The
+island delta is measured against the 177.6 KB baseline, per page.
+
+| flow | components | island or Resux page | client JS | interaction latency |
+| --- | --- | --- | --- | --- |
+| checkout form, validation | 11 Rx components | island (lab only) | 405.5 KB, +227.9 KB | 169 ms success |
+| same checkout, plain | none (native HTML) | Resux page | 177.6 KB, +0 | 407 ms error list, 290 ms confirmation |
+| order confirmation | none (native HTML) | Resux page | 177.6 KB, +0 | 424 ms code check |
+| filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 135 ms category, sampled after the results settle |
+| order sheet (stateful components) | 13 Rx components | island (lab only) | 410.3 KB, +232.7 KB | 96 ms tab, 32 ms menu, 32 ms dialog, 32 ms popover, 101 ms code check |
+
+Two caveats on the rows above:
+
+- The order sheet's tabs are blocked on a framework defect, not styled wrong. RxTabs
+  puts the trigger class on an inner wrapper, the same class fallthrough RxPopover
+  and RxDropdown have, so an `unstyled` consumer cannot reach the buttons from the
+  class it passed. The intended styling is in `assets/css/lab.css` and starts
+  applying when the framework fix lands; it is not hand-patched here.
+- LCP. Method, so the number can be reproduced or refuted: Chrome headless, a fresh
+  browser context per sample (cold cache), viewport 1280x900, no CPU or network
+  throttling, page loaded with `waitUntil: load` against a local production build
+  served by node, and LCP sampled 2,500 ms after load with a buffered observer so a
+  late candidate is not hidden. Machine otherwise idle.
+  Two consecutive runs, medians of five: `/` 1,132 and 1,108 ms, `/shop` 880 and
+  824 ms, `/shop/giza-vase` 596 and 512 ms.
+  The reviewer's independent numbers are lower (492 / 504 / 372) because they sample
+  at load rather than after the settle window; both sets agree that 1.8.0 is level
+  with main. An earlier 1,652 ms home figure of mine was taken while builds were
+  running on the same machine and is withdrawn.
+- The shop grid's first image is now `loading="eager"` with a priority hint: it is
+  the LCP element, and a lazy LCP image delays discovery on a slow connection. The
+  unthrottled A/B on localhost is noise (lazy 832 ms against eager 1,044 ms, medians
+  of five), because there is no network latency for the hint to save. Under Fast 3G
+  (CDP, 1.6 Mbps down, 150 ms RTT, three samples each, same build otherwise) the
+  difference is real: **lazy 2,728 ms median against eager 1,352 ms, 1,376 ms off
+  `/shop`'s LCP**. The mechanism and the measurement now agree, and the fix ships.
+- The image measurements (framework image path against a static file) were taken on
+  resuxjs 1.7.x and have not been re-measured on 1.8.0. They are not current.
+- The textarea gap is open and visible in a real flow: the plain checkout's
+  confirmation URL carries the textarea's renderer markup
+  (`<span data-rx-text="...">`) instead of the typed value. It is fixed by the
+  framework change in #441; until a release carries it, that URL is wrong and
+  nothing in the store hand-patches it.
+
+## The structural point
+
+The ui layer is island-bound. No Rx component renders on a server-rendered page,
+so choosing a component is really choosing an island, and the cheap column can
+only ever be native HTML. Every flow above that shows zero components is
+server-rendered and runs no JavaScript of its own.
+
+## What the ui module costs a page that uses no component
+
+Enabling `resuxjs/ui` used to inject its theme stylesheet into every response:
+two inline `<style data-rx-style="resux-ui-0|1">` blocks, 14,721 B raw / 3,376 B
+gzip, uncacheable because they are inline. `/shop` therefore carried the ui
+stylesheet whether or not it used a component.
+
+The module has options for exactly this. `resux.config.ts` now reads:
+
+```ts
+["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }]
+```
+
+Every component in the store is `unstyled`, so the default theme styles are dead
+weight, and the module's animations only run on styled components. With those
+two off, the inline blocks disappear from every page.
+
+What remains on every page is the module's runtime-config payload,
+`"ui":{"tokens":{},"defaultStyles":false,"animations":{"enabled":false,...}}`,
+about 100 B of JSON in the page. That is the honest per-page cost of having the
+ui module enabled at all.
+
+Measured three ways on this head. Both columns re-measured today, and the same
+probe against a `main` 73fd6f1 worktree.
+
+| build pair | `/shop` raw | `/shop` gzip | `/` raw |
+| --- | --- | --- | --- |
+| main 73fd6f1 (resuxjs 1.7.0) | 61,342 B | 11,141 B | 47,363 B |
+| this head (resuxjs 1.8.0) | 63,152 B | 11,762 B | 49,173 B |
+| main rebuilt on resuxjs 1.8.0 | 62,492 B | 11,548 B | 48,513 B |
+
+The head-minus-main delta of +1,810 B raw is two separate costs, and neither is a
+module-style cost:
+
+- **+1,150 B: the 1.8.0 built-in loading-indicator style block.** resuxjs 1.8.0 emits
+  one inline `<style>` of 9,284 B on every page; a 1.7.0 build does not. That is a
+  per-page framework cost of this version, not of this branch, and it disappears when
+  main is built on 1.8.0 too.
+- **+98 B: the ui module's runtime-config payload**,
+  `"ui":{"tokens":{},"defaultStyles":false,"animations":{"enabled":false,...}}`.
+  That is what enabling the module costs even with its stylesheet off.
+
+Against main rebuilt on 1.8.0 the remaining +660 B raw / +214 B gzip is this
+branch's own additions: the island and handler entries in the page manifest
+(`CheckoutForm`, `OrderSheet`, `m20`–`m26`) plus the 98 B ui payload. No page
+carries the ui theme stylesheet: zero `resux-ui` style blocks on `/shop`, `/` and
+every lab route.
+
+Lab styles no longer live in `assets/css/main.css`. They are in
+`assets/css/lab.css`, linked from the five lab routes with `useHead` and from
+nowhere else, so a shop page neither downloads nor parses them.
+
+## Routes
+
+`/lab/checkout`, `/lab/checkout-plain`, `/lab/confirm-plain`, `/lab/filters-plain`
+and `/lab/order` are the measurements. They ship in the build because they are the
+demonstration, and each carries `robots: noindex, nofollow` so they cannot be
+indexed. There is no sitemap in the store.
+
+## Components exercised
+
+Island-only, in the two lab flows: RxAccordion, RxAlert, RxAvatar, RxBadge,
+RxButton, RxCard, RxDivider, RxDropdown, RxIcon, RxInput, RxKbd, RxModal,
+RxPopover, RxSelect, RxSkeleton, RxSwitch, RxTabs, RxTextarea, RxTooltip,
+RxVerificationCode.
+
+Still unexercised: RxAutoAnimate, RxDatePicker, RxMotion, RxReveal.
+
+## Component notes from using them
+
+- `RxIcon` renders bracketed text, `[chevron-down]`, by design: icon.md:13 and :57
+  describe the ui package's icon as a placeholder primitive, not the SVG icon
+  system. The `data-icon-fallback` attribute belongs to `resuxjs/icons`. A store
+  with only the ui layer enabled gets bracket text for every icon.
+- `RxVerificationCode` renders one visually hidden input plus six display spans
+  carrying `data-filled` and `data-active`. With `unstyled` the cells have no
+  default look, so every pixel of the appearance is the app's. It defaults to
+  `mode="numeric"`: typed letters are ignored, so a code containing letters never
+  fills.
+- With `unstyled`, `RxPopover` and `RxDropdown` copy the trigger's class onto
+  their own content wrapper, so the panel is a nested element of the same class
+  and inherits the trigger's positioning. Not in the docs.
+- `RxSelect` is a native `<select>`. Worth stating plainly as a positive: it
+  works on a server-rendered page's sibling flows, keyboard and mobile pickers
+  included, without any of the ARIA rebuilding a custom select needs.
+
+## How the probes run
+
+`probes/run-flow.mjs` is the runner behind the flow probes. It navigates, waits for
+the page to settle, runs a list of named steps, times each step, and prints page
+errors whether or not the probe asked for them. The settle rule is built in because
+one probe used to sample a result count immediately after a client-side route change
+and printed a number that measured nothing; a rule every script has to remember is a
+rule that will be forgotten again.

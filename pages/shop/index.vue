@@ -187,7 +187,7 @@ useSeoMeta({
       </div>
 
       <div class="grid" :class="{ 'is-loading': loading }">
-        <ProductCard v-for="product in items" :key="product.slug" :product="product" />
+        <ProductCard v-for="(product, index) in items" :key="product.slug" :product="product" :priority="index === 0" />
       </div>
 
       <div class="empty" v-if="!loading && items.length === 0">

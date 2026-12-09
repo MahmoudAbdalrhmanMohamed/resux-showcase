@@ -1947,3 +1947,5 @@ a.chip {
     scroll-behavior: auto !important;
   }
 }
+
+.checkout-island { max-width: 620px; }

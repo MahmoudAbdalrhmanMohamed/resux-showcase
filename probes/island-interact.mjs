@@ -1,0 +1,30 @@
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('http://127.0.0.1:3999');
+const browser = await launch();
+const ctx = await context(browser, { width: 1280, height: 1000 });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push(e.message));
+await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+// invalid submit: measure click -> error alert painted
+const t0 = Date.now();
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+await page.waitForFunction(() => /Before we send it/.test(document.body.innerText), null, { polling: 10 });
+console.log('invalid submit -> error alert painted:', Date.now() - t0, 'ms');
+const errorCount = await page.locator('.island-errors li').count();
+console.log('error lines:', errorCount);
+// valid submit: fill and measure click -> success alert
+await page.fill('#island-name', 'Yasmine Hassan');
+await page.fill('#island-email', 'yasmine@example.com');
+await page.fill('#island-phone', '+20 100 111 2233');
+await page.locator('#island-city').click();
+await page.locator('text=Cairo').last().click().catch(() => {});
+await page.waitForTimeout(300);
+const t1 = Date.now();
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+const ok = await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10, timeout: 8000 }).then(() => true).catch(() => false);
+console.log('valid submit -> success alert:', ok ? (Date.now() - t1) + ' ms' : 'did not appear');
+await page.screenshot({ path: '/downloads/lab-checkout-filled.png' });
+console.log('page errors:', errs.length ? errs.join(' | ') : 'none');
+await browser.close();

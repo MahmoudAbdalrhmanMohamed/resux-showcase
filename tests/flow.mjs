@@ -231,6 +231,182 @@ const quoteRes = await apiPost('/api/shipping/quote', { city: 'Giza', subtotal: 
 const quoteOptions = (quoteRes.body && quoteRes.body.options) || [];
 ok(quoteOptions.length > 0, 'shipping api quotes Giza', String(quoteOptions.length));
 
+// 12. lab routes: the islands and the plain builds are coverage, so the suite runs
+// them. A lab page that stops rendering, stops validating or stops reaching the API
+// is a failure here, not something only a manual probe would notice.
+const labNoindex = async (path) => {
+  const res = await page.request.get(base + path);
+  const html = await res.text();
+  return /<meta[^>]+name="robots"[^>]+content="noindex, nofollow"/.test(html);
+};
+
+await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+ok((await page.locator('#island-name').count()) === 1, 'lab checkout island mounts its form');
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+await page.waitForTimeout(400);
+const islandErrors = await page.locator('.island-errors li').count();
+ok(islandErrors > 0, 'lab checkout island blocks an empty submit', String(islandErrors));
+await page.fill('#island-name', 'Yasmine Hassan');
+await page.fill('#island-email', 'yasmine@example.com');
+await page.fill('#island-phone', '+20 100 111 2233');
+await page.selectOption('#island-city', 'Cairo');
+await page.waitForTimeout(200);
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+const islandQuoted = await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10, timeout: 10000 }).then(() => true).catch(() => false);
+ok(islandQuoted, 'lab checkout island reaches the shipping quote');
+
+await page.goto(base + '/lab/order', { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+ok((await page.locator('.sheet-tabs button').count()) === 3, 'lab order sheet renders three tabs', String(await page.locator('.sheet-tabs button').count()));
+await page.locator('.sheet-tabs button', { hasText: 'Delivery' }).click();
+await page.waitForTimeout(300);
+ok(/Delivery code for the courier/.test(await page.textContent('body')), 'lab order sheet tab switch reveals the delivery panel');
+await page.locator('.sheet-actions button', { hasText: 'Open the dialog' }).click();
+const dialogOpened = await page.waitForSelector('.confirm-modal', { state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+ok(dialogOpened, 'lab order sheet opens its dialog');
+await page.locator('.confirm-modal button', { hasText: 'Close' }).click();
+await page.waitForTimeout(200);
+await page.locator('.sheet-actions button', { hasText: 'How codes work' }).click();
+const popoverOpened = await page.waitForFunction(() => /No code, no box/.test(document.body.innerText), null, { polling: 10, timeout: 5000 }).then(() => true).catch(() => false);
+ok(popoverOpened, 'lab order sheet opens its popover');
+await page.mouse.click(640, 900);
+await page.locator('.confirm-code').click({ position: { x: 20, y: 20 } });
+await page.keyboard.type('912345', { delay: 20 });
+await page.waitForTimeout(200);
+await page.locator('.confirm-acc button', { hasText: 'Check the code' }).click();
+const codeAccepted = await page.waitForFunction(() => /Code accepted|did not match/.test(document.body.innerText), null, { polling: 10, timeout: 8000 }).then(() => true).catch(() => false);
+ok(codeAccepted && /Code accepted/.test(await page.textContent('body')), 'lab order sheet accepts the delivery code');
+
+await page.goto(base + '/lab/checkout-plain', { waitUntil: 'networkidle' });
+await page.locator('form.plain-form button').first().click();
+await page.waitForTimeout(400);
+ok((await page.locator('.notice--error li').count()) > 0, 'lab plain checkout blocks an empty submit');
+await page.fill('#plain-name', 'Yasmine Hassan');
+await page.fill('#plain-email', 'yasmine@example.com');
+await page.fill('#plain-phone', '+20 100 111 2233');
+await page.selectOption('#plain-city', 'Cairo');
+await page.locator('form.plain-form button').first().click();
+const plainQuoted = await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10, timeout: 10000 }).then(() => true).catch(() => false);
+ok(plainQuoted, 'lab plain checkout reaches the shipping quote');
+
+await page.goto(base + '/lab/confirm-plain', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.plain-table tr').count()) >= 4, 'lab confirmation renders the order server-side', String(await page.locator('.plain-table tr').count()));
+await page.goto(base + '/lab/confirm-plain?code=9B2RM', { waitUntil: 'domcontentloaded' });
+ok(/Code accepted/.test(await page.textContent('body')), 'lab confirmation accepts the delivery code');
+await page.goto(base + '/lab/confirm-plain?code=WRONG', { waitUntil: 'domcontentloaded' });
+ok(/did not match/.test(await page.textContent('body')), 'lab confirmation rejects a wrong code');
+
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.filter-results li').count()) > 0, 'lab filter panel renders results server-side', String(await page.locator('.filter-results li').count()));
+await page.goto(base + '/lab/filters-plain?category=ceramics', { waitUntil: 'domcontentloaded' });
+const labCeramics = await page.locator('.filter-results li').count();
+ok(labCeramics > 0 && labCeramics < 10, 'lab filter panel narrows by category link', String(labCeramics));
+await page.goto(base + '/lab/filters-plain?max=300', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.notice--error').count()) === 1, 'lab filter panel renders its empty state');
+
+// 13. Computed style, not just presence. The lab.css dedupe at cc2bfb0 deleted two rules
+// that were overrides rather than duplicates: the gift-wrap switch lost its positioning and
+// the plain form lost its grid. Every check above stayed green, because presence, text and
+// class cannot see a rule disappear. These values can.
+await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
+const switchStyle = await page.evaluate(() => {
+  const sw = document.querySelector('.island-switch');
+  if (!sw) return null;
+  const knob = sw.querySelector('span');
+  if (!knob) return { noKnob: true };
+  const cs = getComputedStyle(sw);
+  const ks = getComputedStyle(knob);
+  const sr = sw.getBoundingClientRect();
+  const kr = knob.getBoundingClientRect();
+  return {
+    position: cs.position,
+    box: Math.round(sr.width) + 'x' + Math.round(sr.height),
+    background: cs.backgroundColor,
+    border: cs.borderTopWidth + ' ' + cs.borderTopStyle,
+    radius: cs.borderTopLeftRadius,
+    knobPosition: ks.position,
+    knobBox: Math.round(kr.width) + 'x' + Math.round(kr.height),
+    knobOffset: Math.round(kr.left - sr.left) + ',' + Math.round(kr.top - sr.top)
+  };
+});
+ok(switchStyle !== null && !switchStyle.noKnob, 'lab checkout draws the gift-wrap switch with its knob');
+ok(switchStyle && switchStyle.position === 'relative', 'switch is a positioned ancestor for its knob', String(switchStyle && switchStyle.position));
+ok(switchStyle && switchStyle.box === '46x26', 'switch track is 46x26', String(switchStyle && switchStyle.box));
+ok(switchStyle && switchStyle.background === 'rgb(221, 214, 201)', 'switch track is the sand colour', String(switchStyle && switchStyle.background));
+ok(switchStyle && switchStyle.border === '1px solid' && switchStyle.radius === '999px', 'switch track keeps its hairline border and pill radius', JSON.stringify(switchStyle && [switchStyle.border, switchStyle.radius]));
+ok(switchStyle && switchStyle.knobPosition === 'absolute' && switchStyle.knobBox === '20x20', 'knob is absolutely placed and 20x20', JSON.stringify(switchStyle && [switchStyle.knobPosition, switchStyle.knobBox]));
+ok(switchStyle && switchStyle.knobOffset === '3,3', 'knob sits 3,3 inside the track', String(switchStyle && switchStyle.knobOffset));
+
+const formStyle = () => page.evaluate(() => {
+  const form = document.querySelector('.plain-form');
+  if (!form) return null;
+  const label = form.querySelector('label');
+  const input = form.querySelector('input');
+  const cs = getComputedStyle(form);
+  const ls = label && getComputedStyle(label);
+  const ir = input && input.getBoundingClientRect();
+  return {
+    display: cs.display,
+    maxWidth: cs.maxWidth,
+    gap: cs.gap,
+    labelTransform: ls && ls.textTransform,
+    inputBox: ir && Math.round(ir.width) + 'x' + Math.round(ir.height)
+  };
+});
+for (const path of ['/lab/checkout-plain', '/lab/confirm-plain']) {
+  await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+  const form = await formStyle();
+  ok(form !== null, 'plain form renders: ' + path);
+  ok(form && form.display === 'grid', 'plain form is a grid: ' + path, String(form && form.display));
+  ok(form && form.maxWidth === '620px' && form.gap === '8px', 'plain form keeps its 620px column and 8px gap: ' + path, JSON.stringify(form && [form.maxWidth, form.gap]));
+  ok(form && form.labelTransform === 'uppercase', 'plain form labels stay uppercase: ' + path, String(form && form.labelTransform));
+  ok(form && form.inputBox === '150x44', 'plain form inputs keep their size: ' + path, String(form && form.inputBox));
+}
+
+// The success notice is an <output> (native status role) rather than a <p role="status">, and
+// inline output is a different box from a block one: 408x43 against 620x48, which is a visible
+// reflow. Assert the box, not just the text.
+await page.goto(base + '/lab/confirm-plain?code=9B2RM', { waitUntil: 'networkidle' });
+const notice = await page.evaluate(() => {
+  const el = document.querySelector('.plain-ok');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  return { tag: el.tagName, role: el.getAttribute('role'), display: cs.display, box: Math.round(r.width) + 'x' + Math.round(r.height) };
+});
+ok(notice !== null, 'plain confirmation shows the accepted-code notice');
+ok(notice && notice.tag === 'OUTPUT', 'notice uses the native output element', String(notice && notice.tag));
+// The property, not the spelling: an explicit role="status" on <output> is redundant (Web:S6822),
+// so the element carries no role attribute and the role has to come from the implicit mapping.
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Accessibility.enable');
+const { root: axRoot } = await cdp.send('DOM.getDocument', { depth: -1 });
+const { nodeId: noticeNode } = await cdp.send('DOM.querySelector', { nodeId: axRoot.nodeId, selector: '.plain-ok' });
+const { nodes: axNodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId: noticeNode, fetchRelatives: false });
+const axRole = axNodes[0] && axNodes[0].role && axNodes[0].role.value;
+await cdp.detach();
+ok(axRole === 'status', 'notice exposes the status role to assistive tech', String(axRole));
+ok(notice && notice.display === 'block' && notice.box === '620x48', 'notice keeps its full-width block box', JSON.stringify(notice && [notice.display, notice.box]));
+
+// filters-plain draws no .plain-form; its layout is the two-column filter panel, which the
+// same dedupe could have flattened without any check noticing.
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
+const filterLayout = await page.evaluate(() => {
+  const el = document.querySelector('.filter-layout');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  return { display: cs.display, columns: cs.gridTemplateColumns };
+});
+ok(filterLayout !== null, 'filter panel renders its layout container');
+ok(filterLayout && filterLayout.display === 'grid', 'filter panel is a two-column grid', String(filterLayout && filterLayout.display));
+ok(filterLayout && /^240px /.test(filterLayout.columns), 'filter panel keeps its 240px sidebar column', String(filterLayout && filterLayout.columns));
+
+for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order']) {
+  ok(await labNoindex(path), 'lab route is noindex: ' + path);
+}
+ok(!(await labNoindex('/shop')), 'shop page carries no noindex');
+
 await browser.close();
 for (const message of pageErrors) ok(false, 'no uncaught page error', message);
 for (const message of consoleErrors) ok(false, 'no console errors beyond the deliberate resource failures', message);

@@ -1,0 +1,21 @@
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('http://127.0.0.1:3999');
+const browser = await launch();
+const page = await (await context(browser, { width: 1280, height: 1100 })).newPage();
+await page.goto(base + '/lab/order', { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+const dump = async (sel) => {
+  const el = page.locator(sel).first();
+  const html = await el.evaluate(n => n.outerHTML.slice(0, 320));
+  const vis = await el.evaluate(n => { const s = getComputedStyle(n); return { display: s.display, visibility: s.visibility, position: s.position }; });
+  console.log(sel, '->', JSON.stringify(vis), '\n   ', html.replace(/\s+/g, ' '));
+};
+await dump('.sheet-pop');
+await dump('.sheet-menu');
+console.log('closed popover text visible?', await page.locator('.sheet-pop p').isVisible().catch(() => 'absent'));
+console.log('closed menu item visible?', await page.locator('.sheet-menu li').first().isVisible().catch(() => 'absent'));
+await page.locator('.sheet-tabs button', { hasText: 'Delivery' }).click();
+await page.locator('.sheet-actions button', { hasText: 'How codes work' }).click();
+await page.waitForTimeout(200);
+await dump('.sheet-pop');
+await browser.close();
