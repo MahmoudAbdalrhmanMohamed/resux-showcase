@@ -1,4 +1,4 @@
-import { launch, context, baseUrl } from './lib.mjs';
+import { launch, baseUrl } from './lib.mjs';
 const base = baseUrl('http://127.0.0.1:3999');
 const browser = await launch();
 const page = await (await browser.newContext()).newPage();
