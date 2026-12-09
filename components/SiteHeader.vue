@@ -40,7 +40,7 @@ function close() {
       <div class="header__tools">
         <ResuxLink to="/account" class="cart-link">Account</ResuxLink>
         <ResuxLink to="/cart" class="cart-link">
-          Cart <span class="cart-link__count">{{ count }}</span>
+          Cart <span class="cart-link__count" id="nun-cart-count">{{ count }}</span>
         </ResuxLink>
         <button
           class="menu-btn"

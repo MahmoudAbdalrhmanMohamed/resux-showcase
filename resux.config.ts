@@ -1,4 +1,6 @@
 export default defineResuxConfig({
+  // App-wide: the header badge shows the stored cart count before first paint on every page.
+  snapshot: [{ key: "nun-cart-count-v1", path: "count", target: "#nun-cart-count" }],
   deploy: {
     target: "auto"
   },
