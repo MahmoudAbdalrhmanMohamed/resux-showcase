@@ -16,7 +16,7 @@
     "build:vercel": "NITRO_PRESET=vercel resux build"
   },
   "dependencies": {
-    "resuxjs": "1.8.2"
+    "resuxjs": "1.8.3"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
