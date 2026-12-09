@@ -22,5 +22,6 @@ const facets = facetRes.data.value || {}
 <template>
   <LabShell title="Filter panel, plain build">
     <LabFlow variant="filters" action="/lab/filters-plain" :query="route.query" :facets="facets" :items="items" :total="total" />
+    <p class="lab-video-link"><ResuxLink to="/lab/video">Product video</ResuxLink></p>
   </LabShell>
 </template>
