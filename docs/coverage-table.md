@@ -29,8 +29,8 @@ island delta is measured against the 177.6 KB baseline, per page.
 | checkout form, validation | 11 Rx components | island (lab only) | 405.5 KB, +227.9 KB | 169 ms success |
 | same checkout, plain | none (native HTML) | Resux page | 177.6 KB, +0 | 407 ms error list, 290 ms confirmation |
 | order confirmation | none (native HTML) | Resux page | 177.6 KB, +0 | 424 ms code check |
-| filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 134 ms category, 235 ms price form (medians of three runs, sampled after the results settle) |
-| order sheet (stateful components) | 13 Rx components | island (lab only) | 410.3 KB, +232.7 KB | 76 ms tab, 30 ms menu, 47 ms dialog, 29 ms popover, 45 ms code check |
+| filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 135 ms category, sampled after the results settle |
+| order sheet (stateful components) | 13 Rx components | island (lab only) | 410.3 KB, +232.7 KB | 96 ms tab, 32 ms menu, 32 ms dialog, 32 ms popover, 101 ms code check |
 
 Two caveats on the rows above:
 
@@ -157,3 +157,12 @@ Still unexercised: RxAutoAnimate, RxDatePicker, RxMotion, RxReveal.
 - `RxSelect` is a native `<select>`. Worth stating plainly as a positive: it
   works on a server-rendered page's sibling flows, keyboard and mobile pickers
   included, without any of the ARIA rebuilding a custom select needs.
+
+## How the probes run
+
+`probes/run-flow.mjs` is the runner behind the flow probes. It navigates, waits for
+the page to settle, runs a list of named steps, times each step, and prints page
+errors whether or not the probe asked for them. The settle rule is built in because
+one probe used to sample a result count immediately after a client-side route change
+and printed a number that measured nothing; a rule every script has to remember is a
+rule that will be forgotten again.
