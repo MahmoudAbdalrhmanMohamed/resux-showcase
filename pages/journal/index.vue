@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { JournalPost } from "~/types/store"
+
 import { formatDate } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 

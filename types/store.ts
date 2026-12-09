@@ -1,10 +1,23 @@
 /**
- * Domain types for the store, declared globally so every page, component and
- * server handler sees the same shapes without an import in the render path.
+ * The store's domain types. They are a real module, imported where they are used, so a shape that changes has one
+ * declaration and the compiler names every file that has to follow it.
  */
-type CartItem = { slug: string; qty: number; finish: string }
+export type CartItem = { slug: string; qty: number; finish: string }
 
-type ImageKey = "bowl", "candle", "carafe", "cushion", "editorial-a", "editorial-b", "hero", "lamp", "mirror", "plates", "throw", "tray", "vase"
+export type ImageKey =
+  | "bowl"
+  | "candle"
+  | "carafe"
+  | "cushion"
+  | "editorial-a"
+  | "editorial-b"
+  | "hero"
+  | "lamp"
+  | "mirror"
+  | "plates"
+  | "throw"
+  | "tray"
+  | "vase"
 
 
 export type Finish = { name: string; hex: string }

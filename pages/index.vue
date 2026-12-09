@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { Collection, Facets, JournalPost, ProductListResult } from "~/types/store"
+
 import { formatDate, formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 

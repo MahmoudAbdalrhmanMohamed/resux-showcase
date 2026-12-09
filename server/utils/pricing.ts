@@ -1,3 +1,5 @@
+import type { CartItemInput, CartPricing, PricedLine, Promo, ShippingOption } from "~/types/store"
+
 import { findProduct } from "./catalog"
 
 export const FREE_SHIPPING_FROM = 2500

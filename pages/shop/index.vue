@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import type { Facets, Product, ProductListResult } from "~/types/store"
+
 import { watch } from "vue"
 import { plural } from "~/utils/format"
 
@@ -97,8 +99,10 @@ async function refresh() {
 }
 
 // A link click can also be handled in place; when the URL changes, follow it.
+// Resux route context has path, params and query, not Vue Router fullPath: watching it never fired, so the filters
+// kept the previous page state after a link navigation. Watch the parts that exist.
 watch(
-  () => route.fullPath,
+  () => JSON.stringify({ path: route.path, query: route.query }),
   () => {
     category.value = queryValue("category", "all") || "all"
     collection.value = queryValue("collection", "all") || "all"
