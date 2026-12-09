@@ -450,6 +450,40 @@ const navigated = await page.evaluate(async () => {
 ok(page.url().endsWith('/lab/video'), 'client navigation reaches the video page', page.url());
 ok(navigated.missing !== true && navigated.error === null && navigated.videoWidth > 0, 'video decodes after client-side navigation', JSON.stringify(navigated));
 
+// 14. Both cart-backed pages must render the state the browser is actually in. The cart lives
+// in this browser, so the server cannot know it: before this fix a hard refresh of /cart left a
+// blank band between the header and the footer, and a hard refresh of /checkout left the heading
+// and the copy with no form under them. Neither page may claim the cart is empty while it is
+// still unknown, so the pending state is also what a page without JavaScript shows.
+await page.goto(base + '/cart', { waitUntil: 'networkidle' });
+const cartState = await page.evaluate(() => ({
+  state: !!document.querySelector('.cart-pending, .empty, .cart'),
+  len: document.body.innerText.replace(/\s+/g, ' ').trim().length
+}));
+ok(cartState.state, 'cart page renders a state with JavaScript on', JSON.stringify(cartState));
+// This one cannot fail: the header and footer alone clear 300 characters, so it is a sanity net
+// against an empty body, not proof that the page rendered. The proof is the assertion above.
+ok(cartState.len > 300, 'cart page is not blank with JavaScript on', String(cartState.len));
+
+for (const path of ['/cart', '/checkout']) {
+  const noJsCtx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+  const noJsPage = await noJsCtx.newPage();
+  await noJsPage.goto(base + path, { waitUntil: 'domcontentloaded' });
+  const noJs = await noJsPage.evaluate(() => {
+    const text = document.body.innerText.replace(/\s+/g, ' ').trim();
+    return {
+      pending: !!document.querySelector('.cart-pending'),
+      empty: !!document.querySelector('.empty'),
+      kept: /kept in this browser/i.test(text),
+      contact: /studio@nun\.studio/.test(text)
+    };
+  });
+  await noJsCtx.close();
+  ok(noJs.pending, path + ' shows the pending state without JavaScript', JSON.stringify(noJs));
+  ok(noJs.kept && noJs.contact, path + ' says the cart is kept in this browser and gives the studio address', JSON.stringify(noJs));
+  ok(!noJs.empty, path + ' does not claim the cart is empty without JavaScript', JSON.stringify(noJs));
+}
+
 for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order', '/lab/video']) {
   ok(await labNoindex(path), 'lab route is noindex: ' + path);
 }

@@ -118,13 +118,29 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
       <p class="lede">Cash on delivery or card at the door. We email a receipt the moment the order lands.</p>
     </div>
 
-    <div class="empty" v-if="ready && items.length === 0">
+    <!-- The order lives in this browser, so the server cannot know it. Until the browser has
+         read it the page shows a neutral pending line rather than nothing: a hard refresh used
+         to leave the heading and the copy, then empty space where the form should be. The empty
+         state appears only once the cart has been read and is genuinely empty. -->
+    <div class="cart-pending" v-if="!ready">
+      <p class="muted">Your order is kept in this browser, and this browser is reading it now.</p>
+      <noscript>
+        <p class="muted">
+          Your order is kept in this browser, and this browser is not running scripts, so it
+          cannot be shown here. Write to the studio at
+          <a class="link-quiet" href="mailto:studio@nun.studio">studio@nun.studio</a> and we
+          will take the order by email.
+        </p>
+      </noscript>
+    </div>
+
+    <div class="empty" v-else-if="items.length === 0">
       <h2 class="h2">The cart is empty</h2>
       <p class="muted">There is nothing to check out yet.</p>
       <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
     </div>
 
-    <div class="checkout" v-else-if="ready">
+    <div class="checkout" v-else>
       <form @submit.prevent="placeOrder">
         <section class="step" style="border-top: 0">
           <div class="step__head">

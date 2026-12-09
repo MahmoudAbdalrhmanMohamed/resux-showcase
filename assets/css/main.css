@@ -1126,7 +1126,8 @@ a.chip {
   pointer-events: none;
 }
 
-.empty {
+.empty,
+.cart-pending {
   padding: 64px 0;
   display: grid;
   gap: 12px;
