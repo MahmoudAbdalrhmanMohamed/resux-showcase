@@ -15,7 +15,7 @@ for (const p of paths) {
   await page.goto(base + p, { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   const html = await page.evaluate(() => document.documentElement.outerHTML.length);
-  console.log(`${p}: scripts ${n}, ${(js / 1024).toFixed(1)} KB | dom html ${html} B`);
+  console.log(`${p}: scripts ${n}, ${(js / 1024).toFixed(1)} KiB | dom html ${html} B`);
   await ctx.close();
 }
 await browser.close();

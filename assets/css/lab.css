@@ -82,3 +82,11 @@
 .plain-table caption { text-align: left; padding-bottom: 6px; }
 .plain-table th { text-align: left; font-weight: 500; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6459; padding: 6px 0; border-bottom: 1px solid #ece6da; }
 .plain-table th:last-child { text-align: right; }
+/* Plain form and notice shapes, moved out of the page-level scoped block so the
+   shared LabFlow component can use them. */
+.plain-form { display: grid; gap: 8px; max-width: 620px; }
+.plain-form label { font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6459; margin-top: 10px; }
+.plain-form input, .plain-form select, .plain-form textarea { padding: 12px 14px; border: 1px solid #ddd6c9; background: #fff; font: inherit; }
+.notice { border: 1px solid #ddd6c9; background: #fff; padding: 16px 18px; margin-bottom: 16px; }
+.notice--error { border-color: #b4543f; }
+.notice ul { margin: 6px 0 0; padding-left: 18px; }

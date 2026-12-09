@@ -6,10 +6,17 @@ this repo's own probes, now committed under `probes/`, run as
 `BASE=http://127.0.0.1:3999 node probes/<name>.mjs`.
 
 The latency column is wall-clock on the development machine used tonight (Chrome
-headless, one run each). It is comparative, not a lab figure: an independent
-measurement of the same two flows on another machine gave 188 ms for the island
-error path and 441 ms for the plain form, against 407 ms and 290 ms here. Treat
-the direction as the finding and the milliseconds as this machine's.
+headless). It is comparative, not a lab figure, and the two machines disagree, so
+each pair below names the same flow and the same event:
+
+- checkout, empty submit to the error list: plain 407 ms here, 441 ms on the
+  reviewer's machine. The island row has no counterpart figure for that event, so
+  none is quoted.
+- checkout, valid submit to the confirmation: plain 290 ms here; the island's
+  equivalent, valid submit to the success alert, is 169 ms here and 188 ms on the
+  reviewer's machine.
+
+Treat the direction as the finding and the milliseconds as this machine's.
 
 ## The trade, per flow
 
@@ -22,7 +29,7 @@ island delta is measured against the 177.6 KB baseline, per page.
 | checkout form, validation | 11 Rx components | island (lab only) | 405.5 KB, +227.9 KB | 169 ms success |
 | same checkout, plain | none (native HTML) | Resux page | 177.6 KB, +0 | 407 ms error list, 290 ms confirmation |
 | order confirmation | none (native HTML) | Resux page | 177.6 KB, +0 | 424 ms code check |
-| filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 107 ms category, 303 ms price form |
+| filter panel | none (native HTML) | Resux page | 177.6 KB, +0 | 134 ms category, 235 ms price form (medians of three runs, sampled after the results settle) |
 | order sheet (stateful components) | 13 Rx components | island (lab only) | 410.3 KB, +232.7 KB | 76 ms tab, 30 ms menu, 47 ms dialog, 29 ms popover, 45 ms code check |
 
 Two caveats on the rows above:
@@ -32,8 +39,18 @@ Two caveats on the rows above:
   and RxDropdown have, so an `unstyled` consumer cannot reach the buttons from the
   class it passed. The intended styling is in `assets/css/lab.css` and starts
   applying when the framework fix lands; it is not hand-patched here.
-- LCP and the image measurements were taken on resuxjs 1.7.x. They have not been
-  re-measured on 1.8.0 and should not be read as current until they are.
+- LCP, re-measured on 1.8.0 (local production build, 5 cold contexts, median):
+  `/` 1,652 ms, `/shop` 980 ms, `/shop/giza-vase` 672 ms. The same probe against a
+  `main` 73fd6f1 worktree on this machine gives `/` 1,668 ms and `/shop` 1,004 ms,
+  so this branch is not slower than main. An earlier 388 ms home figure was
+  measured differently and is withdrawn.
+- The image measurements (framework image path against a static file) were taken on
+  resuxjs 1.7.x and have not been re-measured on 1.8.0. They are not current.
+- The textarea gap is open and visible in a real flow: the plain checkout's
+  confirmation URL carries the textarea's renderer markup
+  (`<span data-rx-text="...">`) instead of the typed value. It is fixed by the
+  framework change in #441; until a release carries it, that URL is wrong and
+  nothing in the store hand-patches it.
 
 ## The structural point
 
@@ -64,15 +81,31 @@ What remains on every page is the module's runtime-config payload,
 about 100 B of JSON in the page. That is the honest per-page cost of having the
 ui module enabled at all.
 
-Measured on two builds of the same app, `main` 73fd6f1 against this branch:
+Measured three ways on this head. Both columns re-measured today, and the same
+probe against a `main` 73fd6f1 worktree.
 
-| page | main 73fd6f1 | this branch | change |
+| build pair | `/shop` raw | `/shop` gzip | `/` raw |
 | --- | --- | --- | --- |
-| `/shop` HTML raw | 61,342 B | 61,900 B | +558 B |
-| `/shop` HTML gzip | 11,141 B | 11,316 B | +175 B |
-| `/shop` inline ui style blocks | 0 | 0 | none |
-| `/shop` lab CSS rules | 0 | 0 | none |
-| `/` HTML raw | 47,363 B | 47,921 B | +558 B |
+| main 73fd6f1 (resuxjs 1.7.0) | 61,342 B | 11,141 B | 47,363 B |
+| this head (resuxjs 1.8.0) | 63,152 B | 11,762 B | 49,173 B |
+| main rebuilt on resuxjs 1.8.0 | 62,492 B | 11,548 B | 48,513 B |
+
+The head-minus-main delta of +1,810 B raw is two separate costs, and neither is a
+module-style cost:
+
+- **+1,150 B: the 1.8.0 built-in loading-indicator style block.** resuxjs 1.8.0 emits
+  one inline `<style>` of 9,284 B on every page; a 1.7.0 build does not. That is a
+  per-page framework cost of this version, not of this branch, and it disappears when
+  main is built on 1.8.0 too.
+- **+98 B: the ui module's runtime-config payload**,
+  `"ui":{"tokens":{},"defaultStyles":false,"animations":{"enabled":false,...}}`.
+  That is what enabling the module costs even with its stylesheet off.
+
+Against main rebuilt on 1.8.0 the remaining +660 B raw / +214 B gzip is this
+branch's own additions: the island and handler entries in the page manifest
+(`CheckoutForm`, `OrderSheet`, `m20`–`m26`) plus the 98 B ui payload. No page
+carries the ui theme stylesheet: zero `resux-ui` style blocks on `/shop`, `/` and
+every lab route.
 
 Lab styles no longer live in `assets/css/main.css`. They are in
 `assets/css/lab.css`, linked from the five lab routes with `useHead` and from
