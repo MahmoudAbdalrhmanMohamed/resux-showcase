@@ -12,6 +12,8 @@ const state = !entered ? "idle" : entered === expected ? "ok" : "wrong"
 const date = order ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : ""
 
 useSeoMeta({ title: "Lab: order confirmation plain — NŪN", robots: "noindex, nofollow" })
+
+useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>

@@ -16,6 +16,8 @@ if (submitted) {
 const done = submitted && errors.length === 0
 
 useSeoMeta({ title: "Lab: checkout plain — NŪN", robots: "noindex, nofollow" })
+
+useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>

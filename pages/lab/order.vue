@@ -16,6 +16,8 @@ const props = {
 }
 
 useSeoMeta({ title: "Lab: order sheet island — NŪN", robots: "noindex, nofollow" })
+
+useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>

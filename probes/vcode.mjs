@@ -1,0 +1,11 @@
+import { chromium } from 'playwright-core';
+const base = process.env.BASE || 'http://127.0.0.1:3999';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+await page.goto(base + '/lab/order', { waitUntil: 'networkidle' });
+await page.locator('.sheet-tabs button', { hasText: 'Delivery' }).click();
+await page.waitForTimeout(300);
+const html = await page.locator('.confirm-code').evaluate(n => n.outerHTML);
+console.log(html.replace(/\s+/g, ' ').slice(0, 900));
+console.log('inputs:', await page.locator('.confirm-code input').count());
+await browser.close();

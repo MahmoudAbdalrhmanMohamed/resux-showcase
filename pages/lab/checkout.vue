@@ -13,6 +13,8 @@ const props = {
 }
 
 useSeoMeta({ title: "Lab: checkout island — NŪN", robots: "noindex, nofollow" })
+
+useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>

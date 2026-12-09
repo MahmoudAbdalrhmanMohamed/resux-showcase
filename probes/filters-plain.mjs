@@ -1,0 +1,31 @@
+import { chromium } from 'playwright-core';
+const base = process.env.BASE || 'http://127.0.0.1:3999';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 1100 } });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push(e.message));
+let js = 0;
+page.on('response', async (r) => {
+  if (r.request().resourceType() !== 'script') return;
+  const len = Number(r.headers()['content-length'] || 0);
+  let size = len; if (!size) { try { size = (await r.body()).length; } catch {} }
+  js += size;
+});
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
+console.log('scripts:', (js / 1024).toFixed(1), 'KB | results server-rendered:', await page.locator('.filter-results li').count(), '| count line:', (await page.locator('.small.muted').nth(1).textContent()).trim(), '| panel links:', await page.locator('.filter-panel a').count());
+const t0 = Date.now();
+await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('.filter-panel a', { hasText: 'Ceramics' }).first().click()]);
+console.log('category link -> painted:', Date.now() - t0, 'ms | url:', page.url().replace(base, ''), '| results:', await page.locator('.filter-results li').count());
+await page.goto(base + '/lab/filters-plain?category=ceramics', { waitUntil: 'domcontentloaded' });
+await page.locator('details').nth(2).evaluate(el => el.setAttribute('open', ''));
+const t1 = Date.now();
+await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('.filter-range button').click()]);
+console.log('price ceiling submit -> painted:', Date.now() - t1, 'ms | url:', page.url().replace(base, ''), '| results:', await page.locator('.filter-results li').count());
+await page.goto(base + '/lab/filters-plain?max=300', { waitUntil: 'domcontentloaded' });
+console.log('empty state:', await page.locator('.notice--error').count(), '| text:', (await page.locator('.notice--error').first().textContent().catch(() => '')).trim());
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'networkidle' });
+await page.screenshot({ path: '/downloads/lab-filters-plain.png', fullPage: false });
+console.log('page errors:', errs.length ? errs.join(' | ') : 'none');
+await browser.close();

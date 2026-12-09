@@ -1,0 +1,34 @@
+import { chromium } from 'playwright-core';
+const base = process.env.BASE || 'http://127.0.0.1:3999';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push(e.message));
+let js = 0;
+page.on('response', async (r) => {
+  if (r.request().resourceType() !== 'script') return;
+  const len = Number(r.headers()['content-length'] || 0);
+  let size = len; if (!size) { try { size = (await r.body()).length; } catch {} }
+  js += size;
+});
+await page.goto(base + '/lab/checkout-plain', { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+console.log('body length:', (await page.textContent('body')).length, '| buttons:', await page.locator('button').count());
+const pageJs = js;
+console.log('/lab/checkout-plain: scripts', (pageJs / 1024).toFixed(1), 'KB');
+const t0 = Date.now();
+await page.locator('form.plain-form button').first().click();
+await page.waitForFunction(() => /Before we send it/.test(document.body.innerText), null, { polling: 10 });
+console.log('empty submit -> error list painted:', Date.now() - t0, 'ms | errors:', await page.locator('.notice--error li').count());
+await page.fill('#plain-name', 'Yasmine Hassan');
+await page.fill('#plain-email', 'yasmine@example.com');
+await page.fill('#plain-phone', '+20 100 111 2233');
+await page.selectOption('#plain-city', 'Cairo');
+const t1 = Date.now();
+await page.locator('form.plain-form button').first().click();
+await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10 });
+console.log('valid submit -> confirmation painted:', Date.now() - t1, 'ms | url:', page.url().replace(base, ''));
+await page.screenshot({ path: '/downloads/lab-checkout-plain.png' });
+console.log('page errors:', errs.length ? errs.join(' | ') : 'none');
+await browser.close();
