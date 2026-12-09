@@ -466,10 +466,12 @@ const noJsPage = await noJsCtx.newPage();
 await noJsPage.goto(base + '/cart', { waitUntil: 'domcontentloaded' });
 const noJs = await noJsPage.evaluate(() => {
   const text = document.body.innerText.replace(/\s+/g, ' ').trim();
-  return { len: text.length, explains: /not running scripts/i.test(text), contact: /studio@nun\.studio/.test(text) };
+  return { len: text.length, empty: !!document.querySelector('.empty'), explains: /not running scripts/i.test(text), contact: /studio@nun\.studio/.test(text) };
 });
 await noJsCtx.close();
-ok(noJs.len > 300, 'cart page is not blank without JavaScript', String(noJs.len));
+// A character count is not enough: the header and footer alone clear 300 characters, so the
+// assertion is on the empty state itself, which is the thing that was missing.
+ok(noJs.empty, 'cart page renders the empty state without JavaScript', JSON.stringify(noJs));
 ok(noJs.explains && noJs.contact, 'cart page explains the no-JavaScript case and gives the studio address', JSON.stringify(noJs));
 
 for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order', '/lab/video']) {
