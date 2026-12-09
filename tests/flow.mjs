@@ -202,11 +202,56 @@ await page.waitForTimeout(400);
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(1500);
 const badgeAfterReload = (await txt('.cart-link__count')).trim();
-// Known until the framework can hand the client a snapshot at load: a page without resumeAtLoad
-// boots nothing client-side, so the header never reads the stored cart and the badge keeps the
-// server's 0. The store half is in place (SiteHeader seeds the cart once it is live); what is
-// missing is the snapshot that lets a page boot without the marker.
-ok(badgeAfterReload === badgeBeforeReload && Number(badgeAfterReload) > 0, 'cart survives a reload', JSON.stringify({ before: badgeBeforeReload, after: badgeAfterReload }), true);
+// The snapshot declared in resux.config.ts is what carries the count across a load: the served HTML
+// shows the stored value before the runtime exists, so a page that boots nothing still shows the cart.
+ok(badgeAfterReload === badgeBeforeReload && Number(badgeAfterReload) > 0, 'cart survives a reload', JSON.stringify({ before: badgeBeforeReload, after: badgeAfterReload }));
+
+// 16b. buying moves the badge and the stored count together, with no reload
+// A context of its own so the numbers belong to this check, and it starts from an empty cart, which
+// is the only state where "the badge did not move" cannot be mistaken for "it was already that
+// number": on resuxjs 1.10.0 the badge froze at the seeded value here while storage went to 2 and 3.
+const liveCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const live = await liveCtx.newPage();
+const liveErrors = [];
+live.on('pageerror', (e) => liveErrors.push('pageerror ' + e.message));
+live.on('console', (m) => {
+  if (m.type() === 'error' && !/Failed to load resource/i.test(m.text())) liveErrors.push(m.text());
+});
+const liveBadge = async () => ((await live.textContent('.cart-link__count').catch(() => null)) ?? '').trim();
+// The stored count is exactly the number the snapshot reads before first paint, so it is the number
+// the badge has to match after every interaction.
+const liveStored = () => live.evaluate(() => {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem('nun-cart-count-v1') || 'null');
+    return parsed && typeof parsed.count === 'number' ? parsed.count : null;
+  } catch {
+    return null;
+  }
+});
+await live.goto(base + '/shop/zaghloul-lamp', { waitUntil: 'networkidle' });
+const liveStart = { badge: await liveBadge(), stored: await liveStored() };
+await live.click('.buy-row .btn--ink');
+await live.waitForTimeout(900);
+const liveFirstBuy = { badge: await liveBadge(), stored: await liveStored() };
+// The reload is the point of the sequence: it is what makes the badge a seeded value rather than a
+// binding that was already live. The defect this guards is the one after it, not before.
+await live.reload({ waitUntil: 'networkidle' });
+await live.waitForTimeout(1500);
+const liveSeeded = { badge: await liveBadge(), stored: await liveStored() };
+await live.click('.buy-row .btn--ink');
+await live.waitForTimeout(900);
+const liveSecondBuy = { badge: await liveBadge(), stored: await liveStored() };
+await live.reload({ waitUntil: 'networkidle' });
+await live.waitForTimeout(1500);
+const liveAfterReload = { badge: await liveBadge(), stored: await liveStored() };
+await liveCtx.close();
+const liveReport = JSON.stringify({ start: liveStart, firstBuy: liveFirstBuy, seeded: liveSeeded, secondBuy: liveSecondBuy, afterReload: liveAfterReload, errors: liveErrors });
+ok(liveStart.badge === '0' && liveStart.stored === null, 'the badge starts at 0 on an empty cart', liveReport);
+ok(liveFirstBuy.badge === '1' && liveFirstBuy.stored === 1, 'the first buy moves the badge to 1', liveReport);
+ok(liveSeeded.badge === '1' && liveSeeded.stored === 1, 'the reloaded page shows the seeded count', liveReport);
+ok(liveSecondBuy.badge === '2' && liveSecondBuy.stored === 2, 'a buy after a seeded load moves the badge, not just storage', liveReport);
+ok(liveAfterReload.badge === '2' && liveAfterReload.stored === 2, 'the reloaded page shows the stored count', liveReport);
+ok(liveErrors.length === 0, 'the badge moved with no page or console error', liveReport);
 
 // 17. the APIs answer honestly
 const apiGet = async (path) => {
