@@ -1,6 +1,6 @@
-import { chromium } from 'playwright-core';
-const base = 'http://127.0.0.1:3999';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('http://127.0.0.1:3999');
+const browser = await launch();
 const page = await (await browser.newContext()).newPage();
 await page.goto(base + '/lab/order', { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);

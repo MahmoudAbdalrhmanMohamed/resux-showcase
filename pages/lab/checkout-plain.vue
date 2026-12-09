@@ -15,15 +15,11 @@ if (submitted) {
 }
 const done = submitted && errors.length === 0
 
-useSeoMeta({ title: "Lab: checkout plain — NŪN", robots: "noindex, nofollow" })
 
-useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>
-  <div class="wrap section">
-    <p class="eyebrow">Lab</p>
-    <h1 class="h1">Checkout, plain build</h1>
+  <LabShell title="Checkout, plain build">
     <p class="muted">The same flow with no island and no client JavaScript of its own: a native form, a GET, and the page validating on the server.</p>
 
     <div v-if="done" class="notice">
@@ -53,7 +49,7 @@ useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
       <textarea id="plain-notes" name="notes" rows="3">{{ value("notes") }}</textarea>
       <button class="btn btn--ink" type="submit">Continue to payment</button>
     </form>
-  </div>
+  </LabShell>
 </template>
 
 <style scoped>

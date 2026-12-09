@@ -36,15 +36,11 @@ function link(name: string, value: string): string {
 
 
 
-useSeoMeta({ title: "Lab: filter panel plain — NŪN", robots: "noindex, nofollow" })
 
-useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>
-  <div class="wrap section">
-    <p class="eyebrow">Lab</p>
-    <h1 class="h1">Filter panel, plain build</h1>
+  <LabShell title="Filter panel, plain build">
     <p class="small muted">Every control is a link or a native form. Nothing here runs JavaScript.</p>
     <div class="filter-layout">
       <aside class="filter-panel">
@@ -86,5 +82,5 @@ useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
         <p v-if="!items.length" class="notice notice--error">Nothing matches those filters. Clear one and try again.</p>
       </section>
     </div>
-  </div>
+  </LabShell>
 </template>

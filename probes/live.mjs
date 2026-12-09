@@ -1,7 +1,7 @@
-import { chromium } from 'playwright-core';
-const base = process.env.BASE || 'https://nun-studio.vercel.app';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('https://nun-studio.vercel.app');
+const browser = await launch();
+const ctx = await context(browser, { width: 1280, height: 900 });
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -40,7 +40,7 @@ console.log('cart rows (after server):', JSON.stringify(await rows()));
 await page.screenshot({ path: '/downloads/live-cart-above.png' });
 
 // at-threshold case with the bowl
-const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const ctx2 = await context(browser, { width: 1280, height: 900 });
 const p2 = await ctx2.newPage();
 await p2.goto(base + '/shop/bahr-bowl', { waitUntil: 'networkidle' });
 await p2.click('.buy-row .btn--ink');

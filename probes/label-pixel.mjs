@@ -1,7 +1,7 @@
-import { chromium } from 'playwright-core';
-const base = process.env.BASE || 'http://127.0.0.1:3999';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 })).newPage();
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('http://127.0.0.1:3999');
+const browser = await launch();
+const page = await (await context(browser, { width: 1280, height: 1000, scale: 1 })).newPage();
 await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 const info = await page.evaluate(() => {

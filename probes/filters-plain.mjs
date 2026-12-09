@@ -1,7 +1,7 @@
-import { chromium } from 'playwright-core';
-const base = process.env.BASE || 'http://127.0.0.1:3999';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 1100 } });
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('http://127.0.0.1:3999');
+const browser = await launch();
+const ctx = await context(browser, { width: 1280, height: 1100 });
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(e.message));

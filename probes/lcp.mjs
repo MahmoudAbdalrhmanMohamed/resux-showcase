@@ -1,11 +1,11 @@
-import { chromium } from 'playwright-core';
-const base = process.env.BASE || 'https://nun-studio.vercel.app';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('https://nun-studio.vercel.app');
+const browser = await launch();
 const paths = (process.env.PATHS || '/').split(',');
 for (const path of paths) {
 const values = [];
 for (let i = 0; i < 5; i++) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await context(browser, { width: 1280, height: 900 });
   const page = await ctx.newPage();
   await page.goto(base + path, { waitUntil: 'load' });
   const lcp = await page.evaluate(() => new Promise((resolve) => {

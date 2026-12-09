@@ -15,16 +15,12 @@ const props = {
   total: Number(order.total)
 }
 
-useSeoMeta({ title: "Lab: order sheet island — NŪN", robots: "noindex, nofollow" })
 
-useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>
-  <div class="wrap section">
-    <p class="eyebrow">Lab</p>
-    <h1 class="h1">Order sheet, island build</h1>
+  <LabShell title="Order sheet, island build">
     <p class="small muted">Dialog, dropdown, popover, tabs, avatar, icon and keyboard notation, all of which need client state.</p>
     <VueIsland name="OrderSheet" :props="props" />
-  </div>
+  </LabShell>
 </template>

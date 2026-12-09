@@ -11,15 +11,11 @@ const expected = order ? String(order.id).replace("NUN-", "") : ""
 const state = !entered ? "idle" : entered === expected ? "ok" : "wrong"
 const date = order ? new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : ""
 
-useSeoMeta({ title: "Lab: order confirmation plain — NŪN", robots: "noindex, nofollow" })
 
-useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>
-  <div class="wrap section">
-    <p class="eyebrow">Lab</p>
-    <h1 class="h1">Order confirmation, plain build</h1>
+  <LabShell title="Order confirmation, plain build">
     <div v-if="!order"><p>No orders found for that address.</p></div>
     <div v-else class="plain-confirm">
       <p class="eyebrow">Order {{ order.id }}</p>
@@ -48,5 +44,5 @@ useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
       <p v-if="state === 'ok'" class="plain-ok" role="status">Code accepted. The order is on the studio board for dispatch.</p>
       <p v-else-if="state === 'wrong'" class="plain-bad" role="alert">That code did not match. The code is the five characters after NUN- in the order number.</p>
     </div>
-  </div>
+  </LabShell>
 </template>

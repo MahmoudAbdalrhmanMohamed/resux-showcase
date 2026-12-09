@@ -1,6 +1,6 @@
-import { chromium } from 'playwright-core';
-const base = 'https://nun-studio.vercel.app';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('https://nun-studio.vercel.app');
+const browser = await launch();
 
 async function measure(mobile, throttle, label) {
   const ctx = await browser.newContext(mobile

@@ -12,17 +12,13 @@ const props = {
   freeFrom: 2500
 }
 
-useSeoMeta({ title: "Lab: checkout island — NŪN", robots: "noindex, nofollow" })
 
-useHead({ link: [{ rel: "stylesheet", href: "/assets/css/lab.css" }] })
 </script>
 
 <template>
-  <div class="wrap section">
-    <p class="eyebrow">Lab</p>
-    <h1 class="h1">Checkout, island build</h1>
+  <LabShell title="Checkout, island build">
     <p class="muted">The same flow the shop will use once it passes here: resuxjs/ui components inside a Vue island, validating and quoting against the real shipping API.</p>
     <VueIsland name="CheckoutForm" :props="props" />
     <p class="small muted">Categories loaded for the record: {{ (data && data.categories && data.categories.length) || 0 }}</p>
-  </div>
+  </LabShell>
 </template>

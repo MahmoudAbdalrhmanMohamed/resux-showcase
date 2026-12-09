@@ -1,7 +1,7 @@
-import { chromium } from 'playwright-core';
-const base = 'https://nun-studio.vercel.app';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+import { launch, context, baseUrl } from './lib.mjs';
+const base = baseUrl('https://nun-studio.vercel.app');
+const browser = await launch();
+const page = await (await context(browser, { width: 1280, height: 900 })).newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(e.message));
 await page.goto(base + '/shop', { waitUntil: 'networkidle' });
