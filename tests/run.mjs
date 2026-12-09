@@ -10,7 +10,7 @@
 // proven to be the child this script spawned: it is handed a random BUILD_ID that it
 // returns from /api/status, so another process already sitting on PORT cannot stand in.
 import { spawn, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const port = Number(process.env.PORT || 3999);
@@ -19,6 +19,10 @@ const base = external || `http://127.0.0.1:${port}`;
 const serverEntry = '.output/server/index.mjs';
 // Fixed PATH for the child processes this script starts.
 const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin';
+// The build signs the Halal report and the server verifies it at start, so both need the same
+// secret. Without one the build signs with an ephemeral key that dies with it and the server
+// refuses its own artifact. A throwaway secret per run keeps that path honest and the guard on.
+const halalSecret = process.env.RESUX_HALAL_REPORT_SIGNING_SECRET || randomBytes(32).toString('hex');
 
 async function statusOf(url) {
   try {
@@ -38,7 +42,7 @@ if (!external) {
     console.log('[test] SKIP_BUILD=1, reusing .output');
   } else {
     console.log('[test] building with NITRO_PRESET=node-server');
-    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit', env: { PATH: SAFE_PATH } }); // NOSONAR: fixed command, fixed PATH, no user input
+    const build = spawnSync('npm', ['run', 'build:node'], { stdio: 'inherit', env: { PATH: SAFE_PATH, RESUX_HALAL_REPORT_SIGNING_SECRET: halalSecret } }); // NOSONAR: fixed command, fixed PATH, no user input
     if (build.status !== 0) {
       console.error('[test] build failed');
       process.exit(build.status || 1);
@@ -54,7 +58,7 @@ if (!external) {
   buildId = randomUUID();
   server = spawn(process.execPath, [serverEntry], {
     stdio: 'inherit',
-    env: { PORT: String(port), NITRO_PORT: String(port), BUILD_ID: buildId }
+    env: { PORT: String(port), NITRO_PORT: String(port), BUILD_ID: buildId, RESUX_HALAL_REPORT_SIGNING_SECRET: halalSecret }
   });
   let exited = null;
   server.on('exit', (code, signal) => { exited = { code, signal }; });
