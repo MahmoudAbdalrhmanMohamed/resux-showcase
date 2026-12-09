@@ -15,8 +15,16 @@ const props = defineProps<{
 }>()
 
 const value = (key: string) => {
-  const raw = (props.query || {})[key]
+  const raw = props.query?.[key]
   return typeof raw === "string" ? raw : ""
+}
+
+// Deliberately not a regex: a backtracking pattern over user input is the kind of
+// thing Sonar rates as a reliability risk, and three indexOf checks say the same.
+function looksLikeEmail(candidate: string): boolean {
+  const at = candidate.indexOf("@")
+  const dot = candidate.lastIndexOf(".")
+  return at > 0 && dot > at + 1 && dot < candidate.length - 1 && !/\s/.test(candidate)
 }
 
 // checkout variant: validation runs on the server from the query string
@@ -24,8 +32,8 @@ const submitted = Object.keys(props.query || {}).length > 0
 const errors: string[] = []
 if (props.variant === "checkout" && submitted) {
   if (value("name").trim().length < 2) errors.push("Add the name the courier should ask for.")
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value("email"))) errors.push("That email address looks incomplete.")
-  if (value("phone").replace(/[^0-9]/g, "").length < 10) errors.push("A phone number the courier can reach.")
+  if (!looksLikeEmail(value("email"))) errors.push("That email address looks incomplete.")
+  if (value("phone").replace(/\D/g, "").length < 10) errors.push("A phone number the courier can reach.")
   if (!value("city")) errors.push("Choose the city for delivery.")
 }
 const done = props.variant === "checkout" && submitted && errors.length === 0
@@ -33,7 +41,8 @@ const done = props.variant === "checkout" && submitted && errors.length === 0
 // confirm variant: the delivery code is checked against the order
 const entered = value("code").trim().toUpperCase()
 const expected = props.order ? String(props.order.id).replace("NUN-", "") : ""
-const codeState = !entered ? "idle" : entered === expected ? "ok" : "wrong"
+let codeState = "idle"
+if (entered) codeState = entered === expected ? "ok" : "wrong"
 const placed = props.order ? new Date(props.order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : ""
 
 // filters variant: every control is a link or a form, so the URLs are built here
@@ -44,8 +53,8 @@ const max = str("max", "")
 function link(name: string, next: string): string {
   const params = new URLSearchParams()
   for (const [key, val] of Object.entries(bag)) {
-    if (key === name || val == null) continue
-    params.set(key, String(val))
+    if (key === name || typeof val !== "string") continue
+    params.set(key, val)
   }
   if (next && next !== "all") params.set(name, next)
   const qs = params.toString()
@@ -119,7 +128,7 @@ function link(name: string, next: string): string {
         <input id="code" name="code" inputmode="text" autocomplete="off" :value="entered" />
         <button class="btn btn--ink" type="submit">Check the code</button>
       </form>
-      <p v-if="codeState === 'ok'" class="plain-ok" role="status">Code accepted. The order is on the studio board for dispatch.</p>
+      <output v-if="codeState === 'ok'" class="plain-ok">Code accepted. The order is on the studio board for dispatch.</output>
       <p v-else-if="codeState === 'wrong'" class="plain-bad" role="alert">That code did not match. The code is the five characters after NUN- in the order number.</p>
     </div>
   </div>

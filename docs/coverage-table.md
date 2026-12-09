@@ -39,11 +39,23 @@ Two caveats on the rows above:
   and RxDropdown have, so an `unstyled` consumer cannot reach the buttons from the
   class it passed. The intended styling is in `assets/css/lab.css` and starts
   applying when the framework fix lands; it is not hand-patched here.
-- LCP, re-measured on 1.8.0 (local production build, 5 cold contexts, median):
-  `/` 1,652 ms, `/shop` 980 ms, `/shop/giza-vase` 672 ms. The same probe against a
-  `main` 73fd6f1 worktree on this machine gives `/` 1,668 ms and `/shop` 1,004 ms,
-  so this branch is not slower than main. An earlier 388 ms home figure was
-  measured differently and is withdrawn.
+- LCP. Method, so the number can be reproduced or refuted: Chrome headless, a fresh
+  browser context per sample (cold cache), viewport 1280x900, no CPU or network
+  throttling, page loaded with `waitUntil: load` against a local production build
+  served by node, and LCP sampled 2,500 ms after load with a buffered observer so a
+  late candidate is not hidden. Machine otherwise idle.
+  Two consecutive runs, medians of five: `/` 1,132 and 1,108 ms, `/shop` 880 and
+  824 ms, `/shop/giza-vase` 596 and 512 ms.
+  The reviewer's independent numbers are lower (492 / 504 / 372) because they sample
+  at load rather than after the settle window; both sets agree that 1.8.0 is level
+  with main. An earlier 1,652 ms home figure of mine was taken while builds were
+  running on the same machine and is withdrawn.
+- The shop grid's first image is now `loading="eager"` with a priority hint: it is
+  the LCP element, and a lazy LCP image delays discovery on a slow connection. The
+  unthrottled A/B on localhost is noise (lazy 832 ms against eager 1,044 ms, medians
+  of five), so no speed-up is claimed for it here; the test that would show the
+  difference is the same probe under `THROTTLE=3g`, which is in `probes/lcp.mjs` and
+  still to be run.
 - The image measurements (framework image path against a static file) were taken on
   resuxjs 1.7.x and have not been re-measured on 1.8.0. They are not current.
 - The textarea gap is open and visible in a real flow: the plain checkout's
