@@ -3,7 +3,7 @@ export default defineResuxConfig({
     target: "auto"
   },
   css: ["/assets/css/main.css"],
-  modules: ["resux:security", "resux:performance"],
+  modules: ["resux:security", "resux:performance", "resuxjs/ui"],
   router: {
     viewTransition: true
   },
