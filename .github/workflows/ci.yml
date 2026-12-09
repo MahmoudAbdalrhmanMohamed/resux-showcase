@@ -70,13 +70,17 @@ jobs:
           done
           docker logs store
           exit 1
-      - name: server process is not root
+      - name: server process is not root, and owns its app directory
         run: |
+          set -eo pipefail
           uid=$(docker exec store id -u)
           echo "uid=$uid"
           test "$uid" != "0"
-          docker exec store sh -c 'for p in /proc/[0-9]*; do awk "/^Uid:/{print \$2}" $p/status; done' | sort -u
+          uids=$(docker exec store sh -c 'for p in /proc/[0-9]*; do awk "/^Uid:/{print \$2}" $p/status; done' | sort -u)
+          echo "process uids: $uids"
+          test "$uids" = "1000"
           test "$(docker inspect -f '{{.Config.User}}' store-image)" = "node"
+          docker exec store sh -c 'test -w /app/.output'
       - name: flow suite against the container
         run: npm test
         env:
