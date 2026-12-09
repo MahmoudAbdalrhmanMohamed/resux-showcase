@@ -143,7 +143,13 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
          the header and the footer with no explanation. The empty state appears only once the
          cart has been read and is genuinely empty. -->
     <div class="cart-pending" v-if="!ready">
-      <p class="muted">Your cart is kept in this browser, and this browser is reading it now.</p>
+      <!-- With scripts off the live line is a lie: it says the browser is reading the cart when
+           nothing will read it. The noscript style is the only way to know, at paint time, that
+           scripts are off, so it hides that line and leaves the explanation below it. -->
+      <noscript>
+        <style>.cart-pending__live { display: none; }</style>
+      </noscript>
+      <p class="muted cart-pending__live">Your cart is kept in this browser, and this browser is reading it now.</p>
       <noscript>
         <p class="muted">
           Your cart is kept in this browser, and this browser is not running scripts, so it

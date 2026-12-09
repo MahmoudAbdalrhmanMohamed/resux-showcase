@@ -464,6 +464,20 @@ ok(cartState.state, 'cart page renders a state with JavaScript on', JSON.stringi
 // This one cannot fail: the header and footer alone clear 300 characters, so it is a sanity net
 // against an empty body, not proof that the page rendered. The proof is the assertion above.
 ok(cartState.len > 300, 'cart page is not blank with JavaScript on', String(cartState.len));
+// The live pending line must stay visible while scripts run, otherwise the noscript rule that
+// hides it without scripts has hidden it everywhere. Probed with a throwaway element so the
+// assertion does not depend on the pending block still being on screen once the cart is read.
+const liveProbe = await page.evaluate(() => {
+  const host = document.querySelector('.wrap');
+  if (!host) return 'no-wrap';
+  const el = document.createElement('p');
+  el.className = 'muted cart-pending__live';
+  host.appendChild(el);
+  const display = getComputedStyle(el).display;
+  el.remove();
+  return display;
+});
+ok(liveProbe !== 'none', 'the live pending line stays visible when scripts are on', liveProbe);
 
 for (const path of ['/cart', '/checkout']) {
   const noJsCtx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
@@ -471,17 +485,21 @@ for (const path of ['/cart', '/checkout']) {
   await noJsPage.goto(base + path, { waitUntil: 'domcontentloaded' });
   const noJs = await noJsPage.evaluate(() => {
     const text = document.body.innerText.replace(/\s+/g, ' ').trim();
+    const live = document.querySelector('.cart-pending__live');
     return {
       pending: !!document.querySelector('.cart-pending'),
       empty: !!document.querySelector('.empty'),
       kept: /kept in this browser/i.test(text),
-      contact: /studio@nun\.studio/.test(text)
+      contact: /studio@nun\.studio/.test(text),
+      liveInDom: !!live,
+      liveDisplay: live ? getComputedStyle(live).display : null
     };
   });
   await noJsCtx.close();
   ok(noJs.pending, path + ' shows the pending state without JavaScript', JSON.stringify(noJs));
   ok(noJs.kept && noJs.contact, path + ' says the cart is kept in this browser and gives the studio address', JSON.stringify(noJs));
   ok(!noJs.empty, path + ' does not claim the cart is empty without JavaScript', JSON.stringify(noJs));
+  ok(noJs.liveInDom && noJs.liveDisplay === 'none', path + ' hides the live pending line when scripts are off', JSON.stringify(noJs));
 }
 
 for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order', '/lab/video']) {
