@@ -520,8 +520,31 @@ const cardPrice = ((await hard.textContent('.card__price').catch(() => null)) ??
 await hard.locator('.card__add').first().click();
 await hard.waitForTimeout(600);
 const badgeAfterAdd = ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim();
-await hard.goto(base + '/cart', { waitUntil: 'networkidle' });
-await hard.waitForTimeout(1200);
+await hard.goto(base + '/cart', { waitUntil: 'domcontentloaded' });
+// How long the customer waits between the page arriving and the cart lines being in the DOM, so
+// the decision about whether a brief fill-in is acceptable has a number on it rather than an
+// impression. Measured from first paint when the browser reports one, else from navigation.
+const navAt = Date.now();
+let cartLinesInDom = null;
+for (let i = 0; i < 60; i += 1) {
+  const seen = await hard.evaluate(() => ({
+    lines: document.querySelectorAll('.line').length,
+    now: performance.now(),
+    firstPaint: (performance.getEntriesByName('first-paint')[0] || {}).startTime ?? null
+  }));
+  if (seen.lines > 0) {
+    cartLinesInDom = {
+      lines: seen.lines,
+      msAfterNavigation: Date.now() - navAt,
+      pageMs: Math.round(seen.now),
+      firstPaintMs: seen.firstPaint === null ? null : Math.round(seen.firstPaint),
+      msAfterFirstPaint: seen.firstPaint === null ? null : Math.round(seen.now - seen.firstPaint)
+    };
+    break;
+  }
+  await hard.waitForTimeout(100);
+}
+console.log('[measure] cart lines in the DOM after a hard load: ' + JSON.stringify(cartLinesInDom));
 const hardCart = {
   badge: ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim(),
   lines: await hard.locator('.line').count(),
