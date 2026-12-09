@@ -376,7 +376,17 @@ const notice = await page.evaluate(() => {
   return { tag: el.tagName, role: el.getAttribute('role'), display: cs.display, box: Math.round(r.width) + 'x' + Math.round(r.height) };
 });
 ok(notice !== null, 'plain confirmation shows the accepted-code notice');
-ok(notice && notice.tag === 'OUTPUT' && notice.role === 'status', 'notice keeps an explicit status role', JSON.stringify(notice && [notice.tag, notice.role]));
+ok(notice && notice.tag === 'OUTPUT', 'notice uses the native output element', String(notice && notice.tag));
+// The property, not the spelling: an explicit role="status" on <output> is redundant (Web:S6822),
+// so the element carries no role attribute and the role has to come from the implicit mapping.
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Accessibility.enable');
+const { root: axRoot } = await cdp.send('DOM.getDocument', { depth: -1 });
+const { nodeId: noticeNode } = await cdp.send('DOM.querySelector', { nodeId: axRoot.nodeId, selector: '.plain-ok' });
+const { nodes: axNodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId: noticeNode, fetchRelatives: false });
+const axRole = axNodes[0] && axNodes[0].role && axNodes[0].role.value;
+await cdp.detach();
+ok(axRole === 'status', 'notice exposes the status role to assistive tech', String(axRole));
 ok(notice && notice.display === 'block' && notice.box === '620x48', 'notice keeps its full-width block box', JSON.stringify(notice && [notice.display, notice.box]));
 
 // filters-plain draws no .plain-form; its layout is the two-column filter panel, which the

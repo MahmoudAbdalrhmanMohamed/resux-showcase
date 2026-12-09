@@ -128,7 +128,7 @@ function link(name: string, next: string): string {
         <input id="code" name="code" inputmode="text" autocomplete="off" :value="entered" />
         <button class="btn btn--ink" type="submit">Check the code</button>
       </form>
-      <output v-if="codeState === 'ok'" class="plain-ok" role="status">Code accepted. The order is on the studio board for dispatch.</output>
+      <output v-if="codeState === 'ok'" class="plain-ok">Code accepted. The order is on the studio board for dispatch.</output>
       <p v-else-if="codeState === 'wrong'" class="plain-bad" role="alert">That code did not match. The code is the five characters after NUN- in the order number.</p>
     </div>
   </div>
