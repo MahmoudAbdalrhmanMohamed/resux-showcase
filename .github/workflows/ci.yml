@@ -43,3 +43,44 @@ jobs:
       - run: npm run prepare
       - name: vue-tsc
         run: npm run typecheck
+
+  # The Dockerfile is not exercised by the Vercel deploy (production is built locally and shipped --prebuilt), so a
+  # change to it can break without anything noticing. This builds the real image, checks it does not run as root,
+  # and runs the same flow suite against the container.
+  image:
+    name: image runs as non-root and passes the flow suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: build image
+        run: docker build -t store-image .
+      - name: start container
+        run: docker run -d --name store -p 3000:3000 store-image
+      - name: wait for the server
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/api/status && exit 0
+            sleep 2
+          done
+          docker logs store
+          exit 1
+      - name: server process is not root
+        run: |
+          uid=$(docker exec store id -u)
+          echo "uid=$uid"
+          test "$uid" != "0"
+          docker exec store sh -c 'for p in /proc/[0-9]*; do awk "/^Uid:/{print \$2}" $p/status; done' | sort -u
+          test "$(docker inspect -f '{{.Config.User}}' store-image)" = "node"
+      - name: flow suite against the container
+        run: npm test
+        env:
+          BASE_URL: http://127.0.0.1:3000
+      - name: container logs
+        if: always()
+        run: docker logs store | tail -50

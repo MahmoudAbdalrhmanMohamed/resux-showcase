@@ -17,6 +17,9 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
-COPY --from=build /app /app
+# The node image ships an unprivileged `node` user (uid 1000). The app directory is chowned to it so the server
+# can write what it needs at runtime, and nothing in the image runs as root.
+COPY --from=build --chown=node:node /app /app
+USER node
 EXPOSE 3000
 CMD ["npm", "run", "start"]
