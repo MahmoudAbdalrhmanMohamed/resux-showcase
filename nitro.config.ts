@@ -94,7 +94,7 @@ export default {
       headers: {
         "cache-control": "public, max-age=31536000, immutable"
       }
-    },    "/__resux/runtime/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },    "/__resux/chunks/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+    },    "/__resux/runtime/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },    "/__resux/chunks/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },    "/__resux/assets/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
     "/api/**": {
       headers: {
         "cache-control": "no-store"
