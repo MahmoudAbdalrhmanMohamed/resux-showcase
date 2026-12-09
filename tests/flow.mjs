@@ -539,6 +539,10 @@ const cardPrice = ((await hard.textContent('.card__price').catch(() => null)) ??
 await hard.locator('.card__add').first().click();
 await hard.waitForTimeout(600);
 const badgeAfterAdd = ((await hard.textContent('.cart-link__count').catch(() => null)) ?? '').trim();
+// Error counters are read before the hard load and compared after it: a resume that throws, or a
+// hydration fault that logs, has to fail this run rather than pass quietly. Silence is exactly how
+// the first attempt at this fix looked like it worked when it did not.
+const errorsBeforeHardLoad = { page: pageErrors.length, console: consoleErrors.length };
 await hard.goto(base + '/cart', { waitUntil: 'domcontentloaded' });
 // How long the customer waits between the page arriving and the cart lines being in the DOM, so
 // the decision about whether a brief fill-in is acceptable has a number on it rather than an
@@ -565,6 +569,7 @@ for (let i = 0; i < 60; i += 1) {
   await hard.waitForTimeout(100);
 }
 console.log('[measure] cart lines in the DOM after a hard load: ' + (cartLinesInDom ? JSON.stringify(cartLinesInDom) : 'never appeared within 6 s'));
+const hardLoadErrors = [...pageErrors.slice(errorsBeforeHardLoad.page), ...consoleErrors.slice(errorsBeforeHardLoad.console)];
 // Rows are selected by their label, not by their position: the discount and free-delivery rows
 // come and go, so row order is not a contract.
 const rowByLabel = async (pattern) => {
@@ -584,7 +589,7 @@ const hardCart = {
   price: cardPrice
 };
 ok(badgeAfterAdd === '1', 'the quick add puts one object in the cart', badgeAfterAdd);
-ok(hardCart.lines === 1, 'a hard load of /cart restores the cart line', JSON.stringify(hardCart), true);
+ok(hardCart.lines === 1 && hardLoadErrors.length === 0, 'a hard load of /cart resumes with no interaction and no page or console error', JSON.stringify({ ...hardCart, errors: hardLoadErrors }), true);
 ok(lastNum(hardCart.subtotal) === lastNum(cardPrice) && lastNum(cardPrice) > 0, 'a hard load of /cart restores the subtotal', JSON.stringify(hardCart), true);
 // Equality with subtotal minus discount plus delivery, not a lower bound: a doubled, stale or
 // wrongly-shipped total would still clear "at least the item price".
