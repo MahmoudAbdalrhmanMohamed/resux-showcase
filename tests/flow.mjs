@@ -231,6 +231,85 @@ const quoteRes = await apiPost('/api/shipping/quote', { city: 'Giza', subtotal: 
 const quoteOptions = (quoteRes.body && quoteRes.body.options) || [];
 ok(quoteOptions.length > 0, 'shipping api quotes Giza', String(quoteOptions.length));
 
+// 12. lab routes: the islands and the plain builds are coverage, so the suite runs
+// them. A lab page that stops rendering, stops validating or stops reaching the API
+// is a failure here, not something only a manual probe would notice.
+const labNoindex = async (path) => {
+  const res = await page.request.get(base + path);
+  const html = await res.text();
+  return /<meta[^>]+name="robots"[^>]+content="noindex, nofollow"/.test(html);
+};
+
+await page.goto(base + '/lab/checkout', { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+ok((await page.locator('#island-name').count()) === 1, 'lab checkout island mounts its form');
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+await page.waitForTimeout(400);
+const islandErrors = await page.locator('.island-errors li').count();
+ok(islandErrors > 0, 'lab checkout island blocks an empty submit', String(islandErrors));
+await page.fill('#island-name', 'Yasmine Hassan');
+await page.fill('#island-email', 'yasmine@example.com');
+await page.fill('#island-phone', '+20 100 111 2233');
+await page.selectOption('#island-city', 'Cairo');
+await page.waitForTimeout(200);
+await page.locator('button', { hasText: 'Continue to payment' }).click();
+const islandQuoted = await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10, timeout: 10000 }).then(() => true).catch(() => false);
+ok(islandQuoted, 'lab checkout island reaches the shipping quote');
+
+await page.goto(base + '/lab/order', { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+ok((await page.locator('.sheet-tabs button').count()) === 3, 'lab order sheet renders three tabs', String(await page.locator('.sheet-tabs button').count()));
+await page.locator('.sheet-tabs button', { hasText: 'Delivery' }).click();
+await page.waitForTimeout(300);
+ok(/Delivery code for the courier/.test(await page.textContent('body')), 'lab order sheet tab switch reveals the delivery panel');
+await page.locator('.sheet-actions button', { hasText: 'Open the dialog' }).click();
+const dialogOpened = await page.waitForSelector('.confirm-modal', { state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+ok(dialogOpened, 'lab order sheet opens its dialog');
+await page.locator('.confirm-modal button', { hasText: 'Close' }).click();
+await page.waitForTimeout(200);
+await page.locator('.sheet-actions button', { hasText: 'How codes work' }).click();
+const popoverOpened = await page.waitForFunction(() => /No code, no box/.test(document.body.innerText), null, { polling: 10, timeout: 5000 }).then(() => true).catch(() => false);
+ok(popoverOpened, 'lab order sheet opens its popover');
+await page.mouse.click(640, 900);
+await page.locator('.confirm-code').click({ position: { x: 20, y: 20 } });
+await page.keyboard.type('912345', { delay: 20 });
+await page.waitForTimeout(200);
+await page.locator('.confirm-acc button', { hasText: 'Check the code' }).click();
+const codeAccepted = await page.waitForFunction(() => /Code accepted|did not match/.test(document.body.innerText), null, { polling: 10, timeout: 8000 }).then(() => true).catch(() => false);
+ok(codeAccepted && /Code accepted/.test(await page.textContent('body')), 'lab order sheet accepts the delivery code');
+
+await page.goto(base + '/lab/checkout-plain', { waitUntil: 'networkidle' });
+await page.locator('form.plain-form button').first().click();
+await page.waitForTimeout(400);
+ok((await page.locator('.notice--error li').count()) > 0, 'lab plain checkout blocks an empty submit');
+await page.fill('#plain-name', 'Yasmine Hassan');
+await page.fill('#plain-email', 'yasmine@example.com');
+await page.fill('#plain-phone', '+20 100 111 2233');
+await page.selectOption('#plain-city', 'Cairo');
+await page.locator('form.plain-form button').first().click();
+const plainQuoted = await page.waitForFunction(() => /Delivery quoted/.test(document.body.innerText), null, { polling: 10, timeout: 10000 }).then(() => true).catch(() => false);
+ok(plainQuoted, 'lab plain checkout reaches the shipping quote');
+
+await page.goto(base + '/lab/confirm-plain', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.plain-table tr').count()) >= 4, 'lab confirmation renders the order server-side', String(await page.locator('.plain-table tr').count()));
+await page.goto(base + '/lab/confirm-plain?code=9B2RM', { waitUntil: 'domcontentloaded' });
+ok(/Code accepted/.test(await page.textContent('body')), 'lab confirmation accepts the delivery code');
+await page.goto(base + '/lab/confirm-plain?code=WRONG', { waitUntil: 'domcontentloaded' });
+ok(/did not match/.test(await page.textContent('body')), 'lab confirmation rejects a wrong code');
+
+await page.goto(base + '/lab/filters-plain', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.filter-results li').count()) > 0, 'lab filter panel renders results server-side', String(await page.locator('.filter-results li').count()));
+await page.goto(base + '/lab/filters-plain?category=ceramics', { waitUntil: 'domcontentloaded' });
+const labCeramics = await page.locator('.filter-results li').count();
+ok(labCeramics > 0 && labCeramics < 10, 'lab filter panel narrows by category link', String(labCeramics));
+await page.goto(base + '/lab/filters-plain?max=300', { waitUntil: 'domcontentloaded' });
+ok((await page.locator('.notice--error').count()) === 1, 'lab filter panel renders its empty state');
+
+for (const path of ['/lab/checkout', '/lab/checkout-plain', '/lab/confirm-plain', '/lab/filters-plain', '/lab/order']) {
+  ok(await labNoindex(path), 'lab route is noindex: ' + path);
+}
+ok(!(await labNoindex('/shop')), 'shop page carries no noindex');
+
 await browser.close();
 for (const message of pageErrors) ok(false, 'no uncaught page error', message);
 for (const message of consoleErrors) ok(false, 'no console errors beyond the deliberate resource failures', message);
