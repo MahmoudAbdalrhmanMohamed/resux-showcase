@@ -4,6 +4,15 @@ import type { CartItem } from "~/types/store"
 
 import { countItems, readStoredCart } from "~/composables/useCart"
 const items = useGlobalState<CartItem[]>("cart", () => readStoredCart())
+
+// The cart lives in this browser, and the global-state factory never runs on the client, so the
+// store starts empty on a hard load. Read the stored cart during setup, before this component's
+// first render, so that render already shows the real count instead of the server's empty one.
+// Pages that seed the cart themselves (/cart, /checkout) have already set it by now.
+if (typeof window !== "undefined" && items.value.length === 0) {
+  const stored = readStoredCart()
+  if (stored.length > 0) items.value = stored
+}
 const count = computed(() => countItems(items.value))
 const open = ref(false)
 

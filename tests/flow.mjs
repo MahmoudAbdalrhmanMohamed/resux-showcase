@@ -195,14 +195,18 @@ ok(found >= 1 && found < 10, 'search narrows the grid', String(found));
 await page.goto(base + '/shop/zaghloul-lamp', { waitUntil: 'networkidle' });
 await page.click('.buy-row .btn--ink');
 await page.waitForTimeout(800);
+// The property is the count surviving the reload, not a particular number: earlier sections of
+// this run leave their own objects in the cart, so the badge before the reload is the expectation.
+const badgeBeforeReload = (await txt('.cart-link__count')).trim();
+await page.waitForTimeout(400);
 await page.reload({ waitUntil: 'networkidle' });
-await page.waitForTimeout(1200);
-// Known: the stored cart is intact (localStorage holds it, and /cart renders it after a hard
-// load), but the header badge follows resumed state only, so a page without resumeAtLoad renders
-// it empty on a fresh load. Proven on resuxjs 1.9.0: /cart hard load reads 1, /shop and a product
-// page read 0 with the same cart in storage. The fix is a store decision (resume every page, or
-// keep the cart where the server can render it), not a framework change.
-ok((await txt('.cart-link__count')) !== '0', 'cart survives a reload', await txt('.cart-link__count'), true);
+await page.waitForTimeout(1500);
+const badgeAfterReload = (await txt('.cart-link__count')).trim();
+// Known until the framework can hand the client a snapshot at load: a page without resumeAtLoad
+// boots nothing client-side, so the header never reads the stored cart and the badge keeps the
+// server's 0. The store half is in place (SiteHeader seeds the cart once it is live); what is
+// missing is the snapshot that lets a page boot without the marker.
+ok(badgeAfterReload === badgeBeforeReload && Number(badgeAfterReload) > 0, 'cart survives a reload', JSON.stringify({ before: badgeBeforeReload, after: badgeAfterReload }), true);
 
 // 17. the APIs answer honestly
 const apiGet = async (path) => {

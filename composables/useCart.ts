@@ -53,6 +53,7 @@ export function cartPayload(items: CartItem[]): CartItemInput[] {
 }
 
 const STORAGE_KEY = "nun-cart-v1"
+const COUNT_KEY = "nun-cart-count-v1"
 const PROMO_KEY = "nun-promo-v1"
 
 export function readStoredCart(): CartItem[] {
@@ -72,9 +73,23 @@ export function readStoredCart(): CartItem[] {
   }
 }
 
+/**
+ * The badge number, persisted next to the items and derived by countItems(), the one place that
+ * computes it. The snapshot program reads this scalar before first paint, so it has to be a stored
+ * value: a page cannot compute it without the runtime.
+ */
+export function writeStoredCount(items: CartItem[]): void {
+  try {
+    window.localStorage.setItem(COUNT_KEY, JSON.stringify({ count: countItems(items) }))
+  } catch {
+    /* storage full or blocked: the badge falls back to the server's value */
+  }
+}
+
 export function writeStoredCart(items: CartItem[]): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    writeStoredCount(items)
   } catch {
     /* storage full or blocked: the cart still works for this document */
   }
