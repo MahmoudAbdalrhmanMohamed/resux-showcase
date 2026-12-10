@@ -141,7 +141,10 @@ useAeo({
             </p>
           </AccordionItem>
           <AccordionItem title="Materials and care">
-            <p>{{ product.care }}</p>
+            <VueIsland
+              name="CareReveal"
+              :props="{ care: product.care, note: 'Wipe with a damp cloth. No dishwasher, no direct flame.' }"
+            />
           </AccordionItem>
           <AccordionItem title="Delivery and returns">
             <p>
