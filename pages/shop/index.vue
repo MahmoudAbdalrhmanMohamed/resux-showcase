@@ -7,6 +7,8 @@ import { plural } from "~/utils/format"
 import { useAeo } from "resuxjs/aeo"
 
 const route = useRoute()
+const router = useRouter()
+const viewTransition = useViewTransition()
 
 function queryValue(name: string, fallback = ""): string {
   const bag = route.query as Record<string, unknown>
@@ -81,6 +83,12 @@ function shopHref(patch: { category?: string; collection?: string; sort?: string
   if (nextQuery) params.set("q", nextQuery)
   const query = params.toString()
   return query ? `/shop?${query}` : "/shop"
+}
+
+// The grid swaps in place, so a cleared filter set is a real navigation. Wrapping it in the
+// View Transitions API gives the browser the old and new grid at once instead of a flash.
+async function clearFilters() {
+  await viewTransition.start(() => router.push("/shop"))
 }
 
 let requestId = 0
@@ -179,7 +187,7 @@ useSeoMeta({
     <div class="wrap">
       <div class="result-line">
         <span class="small muted">{{ total }} {{ plural(total, "object", "objects") }}</span>
-        <ResuxLink class="chip" v-if="hasFilters" to="/shop">Clear filters</ResuxLink>
+        <button class="chip" type="button" v-if="hasFilters" @click="clearFilters">Clear filters</button>
       </div>
 
       <div class="chips" style="margin-bottom: 26px" role="group" aria-label="Filter by price">

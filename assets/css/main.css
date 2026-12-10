@@ -1930,6 +1930,19 @@ a.chip {
   border: 0;
 }
 
+/* ---------- mobile nav enter/leave ---------- */
+
+.nav-enter-active,
+.nav-leave-active {
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.nav-enter-from,
+.nav-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
 /* ---------- view transitions ---------- */
 
 ::view-transition-old(root) {

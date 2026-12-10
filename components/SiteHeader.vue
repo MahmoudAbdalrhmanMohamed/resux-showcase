@@ -55,6 +55,7 @@ function close() {
       </div>
     </div>
 
+    <Transition name="nav">
     <div class="mobile-nav" v-if="open">
       <p class="eyebrow">Browse</p>
       <ResuxLink to="/shop" @click="close">Shop all</ResuxLink>
@@ -63,5 +64,6 @@ function close() {
       <ResuxLink to="/studio" @click="close">Studio</ResuxLink>
       <ResuxLink to="/account" @click="close">Account and orders</ResuxLink>
     </div>
+    </Transition>
   </header>
 </template>
