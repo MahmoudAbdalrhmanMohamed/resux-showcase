@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// The same per-request value the studio page shows, so the two never disagree inside one render.
+const studio = useStudioOpen()
+const studioLabel = computed(() => studio.value.label)
+
 const email = ref("")
 const message = ref("")
 const busy = ref(false)
@@ -32,6 +36,7 @@ async function subscribe() {
             A small studio in Fustat, Cairo. Stoneware, linen and brass, made in batches and
             shipped worldwide.
           </p>
+          <p class="small muted" id="nun-footer-status" style="margin-top: 10px">{{ studioLabel }}</p>
         </div>
 
         <div class="footer__col">
