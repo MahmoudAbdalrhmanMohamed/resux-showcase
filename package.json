@@ -16,6 +16,7 @@
     "build:vercel": "NITRO_PRESET=vercel resux build"
   },
   "dependencies": {
+    "@iconify-json/ph": "^1.2.2",
     "resuxjs": "1.10.1"
   },
   "devDependencies": {

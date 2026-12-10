@@ -13,6 +13,8 @@ export default defineResuxConfig({
     "resux:security",
     "resux:performance",
     ["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }],
+    // Real SVG icons from the Phosphor set, inlined during SSR so the first paint has the glyph.
+    ["resuxjs/icons", { collections: ["ph"], mode: "svg", ssr: true, defaultSize: "1.05rem" }],
     ["resuxjs/fonts", {
       // The two families are self-hosted in public/fonts; the module owns the @font-face and the
       // zero-CLS fallback metrics that the hand-written blocks could not produce.

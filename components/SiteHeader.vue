@@ -2,6 +2,8 @@
 
 import type { CartItem } from "~/types/store"
 
+import { Icon } from "resuxjs/icons"
+
 import { countItems, readStoredCart } from "~/composables/useCart"
 const items = useGlobalState<CartItem[]>("cart", () => readStoredCart())
 
@@ -40,6 +42,7 @@ function close() {
       <div class="header__tools">
         <ResuxLink to="/account" class="cart-link">Account</ResuxLink>
         <ResuxLink to="/cart" class="cart-link">
+          <Icon name="ph:shopping-bag" size="1.05rem" class="cart-link__icon" aria-hidden="true" />
           Cart <span class="cart-link__count" id="nun-cart-count">{{ count }}</span>
         </ResuxLink>
         <button
