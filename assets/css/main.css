@@ -1979,3 +1979,5 @@ a.chip {
 
 .checkout-island { max-width: 620px; }
 .cart-link__icon{vertical-align:-0.18em;margin-right:0.35rem}
+.reading-progress{position:sticky;top:0;height:2px;background:transparent;z-index:5}
+.reading-progress__fill{display:block;height:2px;background:currentColor;transform:scaleX(0);transform-origin:0 50%}

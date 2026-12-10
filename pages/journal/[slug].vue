@@ -35,7 +35,16 @@ useAeo({
 </script>
 
 <template>
-  <article class="wrap" v-if="post">
+  <article
+    class="wrap"
+    v-if="post"
+    data-resux-enhancement="reading-progress"
+    data-trigger="page-load"
+    id="nun-post"
+  >
+    <div class="reading-progress" aria-hidden="true">
+      <span class="reading-progress__fill" data-progress-fill></span>
+    </div>
     <nav class="crumbs" aria-label="Breadcrumb">
       <ResuxLink to="/journal">Journal</ResuxLink>
       <span aria-hidden="true">/</span>
