@@ -2,6 +2,11 @@
 import { imageSrc, images } from "~/shared/images"
 import { useAeo } from "resuxjs/aeo"
 
+const config = useRuntimeConfig()
+const contact = (config.public as { contact: { email: string, phone: string, phoneHref: string } }).contact
+// The link label follows the device the page is being rendered for: a phone gets "Tap to call".
+const device = useDevice()
+
 const facts = [
   { label: "Founded", value: "2019, in a garage in Maadi" },
   { label: "People", value: "Four, plus one apprentice" },
@@ -76,8 +81,10 @@ useSeoMeta({
               Coffee is on the wheel bench and it is usually cold.
             </p>
             <p class="lede">
-              <a class="link-quiet" href="mailto:studio@nun.studio">studio@nun.studio</a> ·
-              <a class="link-quiet" href="tel:+20223456789">+20 2 2345 6789</a>
+              <a class="link-quiet" :href="'mailto:' + contact.email">{{ contact.email }}</a> ·
+              <a class="link-quiet" :href="contact.phoneHref" id="nun-call-link">
+                {{ device.isMobile ? 'Tap to call' : 'Call the studio' }} {{ contact.phone }}
+              </a>
             </p>
           </div>
           <div>

@@ -97,7 +97,13 @@ export default defineResuxConfig({
   },
   runtimeConfig: {
     public: {
-      appName: "NŪN"
+      appName: "NŪN",
+      // The studio's contact details live here so a deploy can change them without a code change.
+      contact: {
+        email: "studio@nun.studio",
+        phone: "+20 2 2345 6789",
+        phoneHref: "tel:+20223456789"
+      }
     }
   }
 })
