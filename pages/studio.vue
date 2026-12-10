@@ -3,9 +3,12 @@ import { imageSrc, images } from "~/shared/images"
 import { useAeo } from "resuxjs/aeo"
 
 const studio = useStudioOpen()
-// A computed accessor, not `studio.label`: a property read off the state ref renders as an empty
-// element in the served HTML (the template evaluates the member expression against the ref object).
-const studioLabel = computed(() => studio.value.label)
+
+// `studio.value.label`, not `studio.label`: a useState ref returned from a composable is not the
+// ref the template unwraps, so reading a property off it renders an empty element in the served HTML
+// and in the resumed page on resuxjs 1.10.1. A useState called inline in setup renders fine, which is
+// what makes this one silent. Flip this to `studio.label` and delete this comment once a release
+// renders the composable form.
 
 const config = useRuntimeConfig()
 const contact = (config.public as { contact: { email: string, phone: string, phoneHref: string } }).contact
@@ -81,7 +84,7 @@ useSeoMeta({
           <div class="split__body">
             <p class="eyebrow">Visit</p>
             <h2 class="h2">The studio door is open on weekdays.</h2>
-            <p class="small" id="nun-studio-status">{{ studioLabel }}</p>
+            <p class="small" id="nun-studio-status">{{ studio.value.label }}</p>
             <p class="lede">
               14 Sharia El Masry, Fustat, Cairo. Ring the bell twice; the second one is louder.
               Coffee is on the wheel bench and it is usually cold.
