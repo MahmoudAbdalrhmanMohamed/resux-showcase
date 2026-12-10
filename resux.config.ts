@@ -12,7 +12,7 @@ export default defineResuxConfig({
   modules: [
     "resux:security",
     "resux:performance",
-    ["resuxjs/ui", { defaultStyles: false, animations: { enabled: true, defaultPreset: "fade-up" } }],
+    ["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }],
     // Real SVG icons from the Phosphor set, inlined during SSR so the first paint has the glyph.
     ["resuxjs/icons", { collections: ["ph"], mode: "svg", ssr: true, defaultSize: "1.05rem" }],
     ["resuxjs/fonts", {
