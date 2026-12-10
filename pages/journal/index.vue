@@ -6,7 +6,9 @@ import { formatDate } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 import { useAeo } from "resuxjs/aeo"
 
-const postsRes = await useAsyncData("journal:list", () => $fetch<JournalPost[]>("/api/journal"))
+// The documented data path: useFetch takes the URL as its key, so this page exercises it in a real
+// server-rendered flow rather than only $fetch inside useAsyncData.
+const postsRes = await useFetch<JournalPost[]>("/api/journal")
 const posts = computed(() => postsRes.data.value ?? [])
 const lead = computed(() => posts.value[0] ?? null)
 const rest = computed(() => posts.value.slice(1))
