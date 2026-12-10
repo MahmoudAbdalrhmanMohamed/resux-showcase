@@ -51,11 +51,10 @@ useAeo({
       <span>{{ post.title }}</span>
     </nav>
 
-    <header style="max-width: 62ch; padding: 18px 0 28px">
-      <p class="eyebrow">{{ formatDate(post.date) }} · {{ post.readTime }}</p>
-      <h1 class="display" style="margin-top: 14px; font-size: clamp(2.2rem, 5vw, 3.8rem)">{{ post.title }}</h1>
-      <p class="lede" style="margin-top: 16px">{{ post.dek }}</p>
-    </header>
+    <VueIsland
+      name="PostIntro"
+      :props="{ eyebrow: formatDate(post.date) + ' · ' + post.readTime, title: post.title, dek: post.dek }"
+    />
 
     <div class="split__media" :style="{ backgroundColor: images[post.image].tone, aspectRatio: '16 / 9' }">
       <StoreImage :src="imageSrc(post.image)" :alt="post.title" loading="eager" />
