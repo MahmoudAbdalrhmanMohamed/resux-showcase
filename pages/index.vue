@@ -4,6 +4,7 @@ import type { Collection, Facets, JournalPost, ProductListResult } from "~/types
 
 import { formatDate, formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
+import { useAeo } from "resuxjs/aeo"
 
 const [featured, collectionData, posts, facets] = await Promise.all([
   useAsyncData("home:featured", () => $fetch<ProductListResult>("/api/products?pageSize=4&sort=newest")),
@@ -24,6 +25,9 @@ const band = [
   "Ships worldwide",
   "Repairs, not replacements"
 ]
+
+// Canonical for this page, plus a breadcrumb derived from the path.
+useAeo()
 
 useSeoMeta({
   title: "NŪN — objects made slowly in Cairo",

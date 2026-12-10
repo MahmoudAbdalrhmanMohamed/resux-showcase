@@ -1,3 +1,7 @@
+// Placeholder origin until the store has a real domain: the sitemap and the JSON-LD need an
+// absolute one, and a sitemap of relative paths is not a sitemap.
+const siteUrl = "https://nun.studio"
+
 export default defineResuxConfig({
   // App-wide: the header badge shows the stored cart count before first paint on every page.
   snapshot: [{ key: "nun-cart-count-v1", path: "count", target: "#nun-cart-count" }],
@@ -5,7 +9,56 @@ export default defineResuxConfig({
     target: "auto"
   },
   css: ["/assets/css/main.css"],
-  modules: ["resux:security", "resux:performance", ["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }]],
+  modules: [
+    "resux:security",
+    "resux:performance",
+    ["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }],
+    "resuxjs/seo",
+    "resuxjs/aeo",
+    "resuxjs/geo"
+  ],
+  seo: {
+    siteUrl,
+    // Transactional and per-visitor pages stay out of the index, and so does the lab.
+    exclude: ["/404", "/500", "/lab/**", "/cart", "/checkout", "/account", "/order/**"],
+    // The same paths, for crawlers: they are per-visitor pages, not content.
+    disallow: ["/cart", "/checkout", "/account", "/order/", "/lab/"],
+    // Dynamic routes have no single URL at build time; these are the real ones.
+    // resux.config.ts is copied into .resux/server at build time and a relative import of a
+    // project module fails there (ERR_MODULE_NOT_FOUND), so this list is written out. It has to
+    // be kept in step with server/utils/catalog.ts by hand.
+    routes: [
+      "/shop/giza-vase",
+      "/shop/zaghloul-lamp",
+      "/shop/kafr-tray",
+      "/shop/bahr-bowl",
+      "/shop/saqqara-carafe",
+      "/shop/sahra-throw",
+      "/shop/aswan-candle-holder",
+      "/shop/nile-cushion",
+      "/shop/qasr-side-plates",
+      "/shop/lotus-mirror",
+      "/journal/three-kilns-one-afternoon",
+      "/journal/a-room-that-holds-the-afternoon",
+      "/journal/setting-a-slow-breakfast"
+    ]
+  },
+  aeo: {
+    siteUrl,
+    name: "NŪN",
+    description: "A small ceramics, textile and brass studio in Fustat, Cairo, making objects in batches and shipping worldwide.",
+    logo: `${siteUrl}/favicon.svg`,
+    pages: {
+      "/": { title: "NŪN — objects made slowly in Cairo", description: "Stoneware, linen and brass from a studio in Fustat, Cairo." },
+      "/shop": { title: "Shop — NŪN", description: "Every object in the studio: stoneware, lighting, linen, brass and glass." },
+      "/studio": { title: "Studio — NŪN", description: "Four people, three kilns and one floor loom off Salah Salem." }
+    }
+  },
+  geo: {
+    // Left at the module default: whether the store should be indexed is the owner's call.
+    aiCrawlers: "open",
+    deliveryReport: true
+  },
   router: {
     viewTransition: true
   },

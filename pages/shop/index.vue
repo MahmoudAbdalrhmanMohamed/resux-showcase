@@ -4,6 +4,7 @@ import type { Facets, Product, ProductListResult } from "~/types/store"
 
 import { watch } from "vue"
 import { plural } from "~/utils/format"
+import { useAeo } from "resuxjs/aeo"
 
 const route = useRoute()
 
@@ -116,6 +117,9 @@ watch(
 const hasFilters = computed(
   () => category.value !== "all" || collection.value !== "all" || max.value > 0 || search.value.trim() !== ""
 )
+
+// Canonical for this page, plus a breadcrumb derived from the path.
+useAeo()
 
 useSeoMeta({
   title: "Shop — NŪN",

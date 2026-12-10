@@ -5,6 +5,8 @@ import type { JournalPost } from "~/types/store"
 import { formatDate } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
+import { useAeo } from "resuxjs/aeo"
+
 const route = useRoute()
 const slug = String(route.params.slug)
 const postRes = await useAsyncData(`journal:${slug}`, () => $fetch<JournalPost>(`/api/journal/${slug}`))
@@ -17,6 +19,18 @@ if (!post.value) {
 useSeoMeta({
   title: post.value ? `${post.value.title} — NŪN Journal` : "Journal — NŪN",
   description: post.value ? post.value.dek : ""
+})
+
+useAeo({
+  article: post.value
+    ? { headline: post.value.title, datePublished: post.value.date, description: post.value.dek }
+    : undefined,
+  breadcrumb: post.value
+    ? [
+        { name: "Journal", url: "/journal" },
+        { name: post.value.title, url: `/journal/${post.value.slug}` }
+      ]
+    : false
 })
 </script>
 

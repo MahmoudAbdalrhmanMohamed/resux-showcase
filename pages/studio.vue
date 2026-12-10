@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { imageSrc, images } from "~/shared/images"
+import { useAeo } from "resuxjs/aeo"
 
 const facts = [
   { label: "Founded", value: "2019, in a garage in Maadi" },
@@ -13,6 +14,9 @@ const hours = [
   { day: "Saturday", time: "11:00 – 16:00" },
   { day: "Friday", time: "Closed" }
 ]
+
+// Canonical for this page, plus a breadcrumb derived from the path.
+useAeo()
 
 useSeoMeta({
   title: "Studio — NŪN",

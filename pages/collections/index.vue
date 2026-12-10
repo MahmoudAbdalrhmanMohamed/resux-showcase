@@ -4,6 +4,7 @@ import type { Collection, Product, ProductListResult } from "~/types/store"
 
 import { formatPrice } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
+import { useAeo } from "resuxjs/aeo"
 
 const [collectionRes, productRes] = await Promise.all([
   useAsyncData("collections:list", () => $fetch<Array<Collection & { count: number, from: number }>>("/api/collections")),
@@ -16,6 +17,9 @@ const all = computed(() => productRes.data.value?.items ?? [])
 function picks(slug: string): Product[] {
   return all.value.filter((product) => product.collection === slug).slice(0, 3)
 }
+
+// Canonical for this page, plus a breadcrumb derived from the path.
+useAeo()
 
 useSeoMeta({
   title: "Collections — NŪN",

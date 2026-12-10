@@ -4,11 +4,15 @@ import type { JournalPost } from "~/types/store"
 
 import { formatDate } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
+import { useAeo } from "resuxjs/aeo"
 
 const postsRes = await useAsyncData("journal:list", () => $fetch<JournalPost[]>("/api/journal"))
 const posts = computed(() => postsRes.data.value ?? [])
 const lead = computed(() => posts.value[0] ?? null)
 const rest = computed(() => posts.value.slice(1))
+
+// Canonical for this page, plus a breadcrumb derived from the path.
+useAeo()
 
 useSeoMeta({ title: "Journal — NŪN", description: "Notes from the wheel: how the objects are made and how we use them." })
 </script>
