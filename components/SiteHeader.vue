@@ -18,6 +18,7 @@ if (typeof window !== "undefined" && items.value.length === 0) {
 const count = computed(() => countItems(items.value))
 const open = ref(false)
 
+
 function toggle() {
   open.value = !open.value
 }
@@ -58,6 +59,10 @@ function close() {
       </div>
     </div>
 
+    <!-- A full-screen overlay has no business inside the header's own stacking and overflow
+         context, so it is teleported to the #teleports container the framework puts at the end
+         of body. The menu button's click is what opens it. -->
+    <Teleport to="#teleports">
     <Transition name="nav">
     <div class="mobile-nav" v-if="open">
       <p class="eyebrow">Browse</p>
@@ -68,5 +73,6 @@ function close() {
       <ResuxLink to="/account" @click="close">Account and orders</ResuxLink>
     </div>
     </Transition>
+    </Teleport>
   </header>
 </template>

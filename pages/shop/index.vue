@@ -2,7 +2,6 @@
 
 import type { Facets, Product, ProductListResult } from "~/types/store"
 
-import { watch } from "vue"
 import { plural } from "~/utils/format"
 import { useAeo } from "resuxjs/aeo"
 
@@ -107,20 +106,10 @@ async function refresh() {
   }
 }
 
-// A link click can also be handled in place; when the URL changes, follow it.
-// Resux route context has path, params and query, not Vue Router fullPath: watching it never fired, so the filters
-// kept the previous page state after a link navigation. Watch the parts that exist.
-watch(
-  () => JSON.stringify({ path: route.path, query: route.query }),
-  () => {
-    category.value = queryValue("category", "all") || "all"
-    collection.value = queryValue("collection", "all") || "all"
-    sort.value = queryValue("sort", "curated") || "curated"
-    max.value = Number(queryValue("max", "0")) || 0
-    search.value = queryValue("q", "")
-    refresh()
-  }
-)
+// No route watcher here on purpose. useRoute() hands back a plain object built once per client
+// app, so a watcher on route.path or route.query never fires; a link navigation rebuilds this page
+// from the new payload instead, which is why the filtered heading and grid both move. Watching the
+// route object would be dead code that suggests route state is reactive.
 
 const hasFilters = computed(
   () => category.value !== "all" || collection.value !== "all" || max.value > 0 || search.value.trim() !== ""
