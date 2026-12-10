@@ -6,6 +6,8 @@ import { addItem, readStoredCart, writeStoredCart } from "~/composables/useCart"
 import { formatDate, formatPrice, plural } from "~/utils/format"
 import { imageSrc, images } from "~/shared/images"
 
+import { useAeo } from "resuxjs/aeo"
+
 const route = useRoute()
 const slug = String(route.params.slug)
 
@@ -54,6 +56,17 @@ useSeoMeta({
   title: product.value ? `${product.value.name} — NŪN` : "NŪN",
   description: product.value ? product.value.blurb : ""
 })
+
+// Canonical plus a breadcrumb trail built from the path: /shop/giza-vase becomes
+// NŪN > Shop > Giza Vase.
+useAeo({
+  breadcrumb: product.value
+    ? [
+        { name: "Shop", url: "/shop" },
+        { name: product.value.name, url: `/shop/${product.value.slug}` }
+      ]
+    : false
+})
 </script>
 
 <template>
@@ -68,14 +81,7 @@ useSeoMeta({
 
     <div class="pdp">
       <div class="pdp__media" :style="{ backgroundColor: images[product.image].tone }">
-        <StoreImage
-          :src="imageSrc(product.image)"
-          :width="images[product.image].w"
-          :height="images[product.image].h"
-          :alt="product.name"
-          loading="eager"
-          fetchpriority="high"
-        />
+        <ProductPicture :image="product.image" :alt="product.name" priority />
       </div>
 
       <div class="pdp__info">

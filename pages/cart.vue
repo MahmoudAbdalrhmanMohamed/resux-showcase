@@ -8,7 +8,14 @@ import type { CartItem, CartPricing } from "~/types/store"
 
 import { cartPayload, readStoredCart, readStoredPromo, removeItem, setItemQty, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
 import { formatPrice, plural } from "~/utils/format"
-import { imageSrc, images } from "~/shared/images"
+import { imageSrc, images, type ImageKey } from "~/shared/images"
+
+// A line thumbnail is drawn at most 160px wide; the full 1122px product file is 54 KB and a
+// transformed 160x200 cover crop is about 1 KB.
+const imageUrl = useResuxImage()
+function thumb(key: ImageKey): string {
+  return imageUrl(imageSrc(key), { width: 160, height: 200, fit: "cover", format: "webp" })
+}
 
 const items = useGlobalState<CartItem[]>("cart", () => [])
 const promo = useGlobalState<string>("cart-promo", () => "")
@@ -175,7 +182,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
         <article class="line" v-for="line in localLines" :key="line.slug + line.finish">
           <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
             <ResuxLink :to="'/shop/' + line.slug">
-              <StoreImage :key="line.slug + line.finish" :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
+              <img :key="line.slug + line.finish" :src="thumb(line.image)" :alt="line.name" width="160" height="200" loading="lazy" decoding="async" />
             </ResuxLink>
           </div>
           <div class="line__body">

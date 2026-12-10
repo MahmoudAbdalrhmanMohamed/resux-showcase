@@ -3,7 +3,12 @@
 import type { Order } from "~/types/store"
 
 import { formatDate, formatPrice } from "~/utils/format"
-import { imageSrc, images } from "~/shared/images"
+import { imageSrc, images, type ImageKey } from "~/shared/images"
+
+const imageUrl = useResuxImage()
+function thumb(key: ImageKey): string {
+  return imageUrl(imageSrc(key), { width: 160, height: 200, fit: "cover", format: "webp" })
+}
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -75,7 +80,7 @@ useSeoMeta({ title: `Order ${id} — NŪN`, description: "Your order at the stud
           <article class="line" v-for="line in order.items" :key="line.slug + line.finish">
             <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
               <ResuxLink :to="'/shop/' + line.slug">
-                <StoreImage :key="line.slug + line.finish" :src="imageSrc(line.image)" :alt="line.name" loading="lazy" decoding="async" />
+                <img :key="line.slug + line.finish" :src="thumb(line.image)" :alt="line.name" width="160" height="200" loading="lazy" decoding="async" />
               </ResuxLink>
             </div>
             <div class="line__body">
