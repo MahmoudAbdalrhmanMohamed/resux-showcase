@@ -4,6 +4,14 @@ import type { Order } from "~/types/store"
 
 import { formatDate, formatPrice, plural } from "~/utils/format"
 
+// First paint: the orders belonging to the signed-in visitor, read during SSR. The session is the
+// email they ordered with, carried in the nun-session cookie, and a same-origin /api call made
+// during SSR carries that cookie, so the server render is the visitor's own account rather than an
+// anonymous one. This is the flow that would break silently if the cookie were dropped.
+const mine = await useFetch<{ email: string, signedIn: boolean, orders: Order[], message: string }>("/api/orders/mine")
+const sessionEmail = computed(() => mine.data.value?.email || "")
+const sessionOrders = computed(() => (mine.data.value?.orders || []) as Order[])
+
 const email = ref("")
 const orders = ref<Order[]>([])
 const message = ref("")
@@ -41,6 +49,39 @@ useSeoMeta({ title: "Account — NŪN", description: "Look up your orders with t
         attached to it.
       </p>
     </div>
+
+    <div class="section--tight" id="nun-session" v-if="sessionEmail">
+      <div class="spread" style="margin-bottom: 10px">
+        <p class="eyebrow">Signed in as <span id="nun-session-email">{{ sessionEmail }}</span></p>
+        <p class="small muted">
+          {{ sessionOrders.length }} {{ plural(sessionOrders.length, "order", "orders") }}
+        </p>
+      </div>
+      <ResuxLink
+        v-for="order in sessionOrders"
+        :key="'mine-' + order.id"
+        :to="'/order/' + order.id"
+        class="order-card"
+      >
+        <span>
+          <span class="order-card__id">{{ order.id }}</span>
+          <span class="small muted" style="display: block; margin-top: 4px">
+            {{ formatDate(order.createdAt) }} · {{ order.items.length }}
+            {{ plural(order.items.length, "object", "objects") }}
+          </span>
+        </span>
+        <span class="row">
+          <span class="badge" :class="{ 'badge--ok': order.status === 'delivered' }">{{ order.status }}</span>
+          <span class="tabular">{{ formatPrice(order.total) }}</span>
+        </span>
+      </ResuxLink>
+      <p class="small muted" style="margin-top: 12px">
+        Looking for another address? Enter a different email below.
+      </p>
+    </div>
+    <p class="small muted" id="nun-session-out" v-else>
+      Not signed in. Place an order and this page will show it on the next visit, or look one up below.
+    </p>
 
     <div style="max-width: 560px">
       <form class="promo-row" @submit.prevent="lookup">

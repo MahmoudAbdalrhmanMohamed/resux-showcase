@@ -1,5 +1,6 @@
 import { priceCart, shippingOptionsFor, cities } from "../utils/pricing"
 import { createOrder } from "../utils/store"
+import { sessionCookie } from "../utils/session"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -70,6 +71,10 @@ export default defineEventHandler(async (event) => {
     eta: option.eta,
     promo: priced.promo ? priced.promo.code : null
   })
+
+  // Placing an order signs the visitor in: the account page can then render their orders on the
+  // server instead of asking for the email again.
+  event.node.res.setHeader("set-cookie", sessionCookie(email))
 
   return { ok: true, order }
 })

@@ -1,58 +1,40 @@
-# A page cannot read the request cookie in its server-side data
+# Reading the request cookie in a page's server-side data
 
-resuxjs 1.7.0 (npm), Nitro node-server preset, Node 22.
+Status: **resolved in resuxjs 1.10.1.** The 1.7.0 note that used to live here is stale and is kept in
+the git history of this file.
 
-## The documented behaviour
+## What 1.10.1 does
 
-resux-docs docs/guide/resumability-handlers.md:129:
+A same-origin `/api` call made during SSR carries the visitor's cookie. The runtime wraps it in
+`withVisitorCookie` (`node_modules/resuxjs/dist/runtime/index.js`, next to `createServerSetupContext`):
+if the URL is same-origin `/api`, the request's `cookie` header is attached unless the caller already
+set one, and nothing is forwarded to another origin. So `useFetch("/api/...")` in a page's setup sees
+the visitor, not an anonymous request.
 
-> State the first paint depends on has to come from the server: render it during SSR, or read it from a cookie in the page's server-side data.
+`useRequestHeaders(["cookie"])` is also exported from `resuxjs` in 1.10.1 and returns the incoming
+request's headers with lowercase names during SSR, and `{}` on a client render. That is the second
+supported route to the same cookie.
 
-That is the only sanctioned way to keep state such as a cart across a hard refresh, because the same page says at line 133:
+## The flow that proves it in this store
 
-> A global is created once ... a value the server rendered wins over any factory.
+Placing an order sets `nun-session=<email>` (`server/api/checkout.post.ts`). `pages/account/index.vue`
+reads the visitor's orders with `useFetch("/api/orders/mine")` during setup, and the handler behind it
+(`server/api/orders/mine.get.ts`) resolves the email from the cookie only.
 
-So a useGlobalState factory that reads localStorage can never seed a fresh load.
+Served HTML, node-server build, `curl -H 'Cookie: nun-session=demo@nun.studio' /account`:
 
-## What 1.7.0 actually offers
+    <p class="eyebrow">Signed in as <span id="nun-session-email"><span data-rx-text="s3:b0">demo@nun.studio</span></span></p>
+    ... <span class="order-card__id"><span data-rx-text="s3:b4">NUN-9B2RM</span>
 
-- No header or cookie composable is exported: node_modules/resuxjs/dist/index.d.ts exports no useRequestHeaders, useRequestEvent or getRequestEvent.
-- No request-header reading anywhere in the package JS: grep -rli cookie node_modules/resuxjs/dist --include=*.js matches only the halal keyword rules and runtime/streaming.js, which carries a setsCookies?: boolean route-rule flag, not a reader.
-- getHeader is explicitly unavailable inside a Resux server handler; 1.7.0's own build warning says so and lists what handlers do provide.
-- The only documented header access is event.node.req.headers inside a server handler (docs/guide/server-api.md:42-46). A page's setup has no event.
+Two order cards, both order ids present in the HTML before any hydration. The same request without the
+cookie serves the logged-out copy and zero cards. A fresh order placed through `/api/checkout` returns
+`set-cookie: nun-session=...` and the order it created appears in the next `/account` response for that
+cookie. Re-run it with `probes/session-ssr.mjs`.
 
-## The repro
+## What is still true, and is not a bug
 
-server/api/cart.get.ts reads the nun-cart cookie from event.node.req.headers.cookie and returns it.
-
-pages/query.vue renders during SSR:
-
-    const route = useRoute()
-    const q = String(route.query.c || "none")
-    const cookieRes = await useFetch<{ cart: string }>("/api/cart")
-    const fromCookie = cookieRes.data.value?.cart || "none"
-
-Request:
-
-    curl -s "http://localhost:3000/query?c=fromurl" -H 'Cookie: nun-cart=abc123'
-
-## Expected
-
-    <p>route query c: <span id="q">fromurl</span></p>
-    <p>cookie via useFetch: <span id="k">abc123</span></p>
-
-## Actual
-
-    <p>route query c: <span id="q"></span></p>
-    <p>cookie via useFetch: <span id="k"></span></p>
-
-Both spans are empty, not "none". The template prints "none" for a falsy value, so an empty span means the interpolation never received a value during SSR at all.
-
-The handler itself is fine and proves the cookie arrives:
-
-    curl -s -H 'Cookie: nun-cart=abc123' http://localhost:3000/api/cart
-    {"cart":"abc123","query":{},"ok":true}
-
-## What would count as fixed
-
-Any supported way for a page's server-side data to read the request cookie (a useRequestHeaders-style composable, or documented event access in page setup), so the first SSR paint can render visitor-specific state. Failing that, the docs line above should be removed or qualified, because there is no path to follow it.
+- A client render has no request behind it, so first-paint state has to be read during SSR and carried
+  in the payload. `useRequestHeaders` returning `{}` on the client is documented behaviour.
+- Only same-origin `/api` URLs get the cookie. A fetch to another origin is not a session and does not
+  get one.
+- A caller that sets its own `cookie` header keeps it; the runtime does not overwrite it.
