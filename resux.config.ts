@@ -13,6 +13,16 @@ export default defineResuxConfig({
     "resux:security",
     "resux:performance",
     ["resuxjs/ui", { defaultStyles: false, animations: { enabled: false } }],
+    ["resuxjs/fonts", {
+      // The two families are self-hosted in public/fonts; the module owns the @font-face and the
+      // zero-CLS fallback metrics that the hand-written blocks could not produce.
+      autoScan: false,
+      families: [
+        { name: "Instrument Serif", provider: "local", src: "/fonts/instrument-serif-400.woff2", weight: 400, style: "normal", display: "swap", strategy: "preload", fallbacks: ["Georgia", "serif"] },
+        { name: "Instrument Serif", provider: "local", src: "/fonts/instrument-serif-400-italic.woff2", weight: 400, style: "italic", display: "swap", strategy: "preload", fallbacks: ["Georgia", "serif"] },
+        { name: "Inter Tight", provider: "local", src: "/fonts/inter-tight-var.woff2", weight: "300..600", style: "normal", display: "swap", strategy: "preload", variable: "--font-inter-tight", fallbacks: ["system-ui", "sans-serif"] }
+      ]
+    }],
     "resuxjs/seo",
     "resuxjs/aeo",
     "resuxjs/geo"
