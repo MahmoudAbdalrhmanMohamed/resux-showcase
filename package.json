@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@iconify-json/ph": "^1.2.2",
+    "qrcode": "^1.5.4",
     "resuxjs": "1.10.1"
   },
   "devDependencies": {

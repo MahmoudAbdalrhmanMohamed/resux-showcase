@@ -9,6 +9,11 @@ export default defineResuxConfig({
     target: "auto"
   },
   css: ["/assets/css/main.css"],
+  packages: {
+    // The share panel's QR code is the only thing that needs this library, so it loads on the click that
+    // opens the panel rather than with the page.
+    lazy: ["qrcode"],
+  },
   modules: [
     "resux:security",
     "resux:performance",
