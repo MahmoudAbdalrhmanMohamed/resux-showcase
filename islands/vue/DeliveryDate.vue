@@ -18,7 +18,7 @@ function commit(value: string) {
 
 <template>
   <div class="delivery-date">
-    <label class="field__label" :for="`${props.inputId}-picker`">{{ props.label }}</label>
+    <label class="field__label" :for="`${props.inputId}-picker`" style="display: block; margin-bottom: 8px">{{ props.label }}</label>
     <RxDatePicker
       :id="`${props.inputId}-picker`"
       :model-value="date"
