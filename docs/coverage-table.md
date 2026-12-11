@@ -186,3 +186,19 @@ A catalog file whose whole top level is one namespace (`{"lab": {"title": ...}}`
 build warns "the messages are nested under locale names (lab)" and `t()` renders nothing. The same keys with
 a second top-level key present load fine, so the shape is read as a locale map only when it has a single
 object key. Give the file flat keys, or more than one namespace, until that is fixed.
+
+## RTL: English strings inside the Arabic page reorder their punctuation
+
+On `/ar/lab/i18n` the document is `dir="rtl"` and `lang="ar"`, and every English string in the layout
+inherits that direction: the footer paragraphs have no `dir` or `lang` of their own, computed
+`direction: rtl`, `unicode-bidi: isolate`, `text-align: start`. The result, in the browser:
+
+- "One letter a month: what came out of the kiln." renders as ".One letter a month: what came out of the kiln"
+- "A small studio in Fustat, Cairo," renders with its comma at the front
+- "Stoneware, linen and brass, made in batches and shipped worldwide." ends with the period at the start
+- "© NŪN Studio, Cairo 2026" renders the © at the right end
+
+This is ordinary bidi behaviour, not a framework defect: Latin text in an RTL paragraph takes the
+paragraph's direction, so trailing punctuation moves to the left. The fix is per element (`dir="ltr"` or
+`lang="en"` on Latin strings), and the store does not do it anywhere. Whether the i18n module should do it
+automatically, or the docs should say it is the app's job, is an open question.
