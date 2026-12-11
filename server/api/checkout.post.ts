@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
   const items = Array.isArray(body.items) ? body.items : []
   const promoCode = text(body.promo)
   const shippingId = text(body.shipping) || "standard"
+  const requestedDelivery = text(body.deliveryDate)
 
   const errors: Record<string, string> = {}
   if (name.length < 2) errors.name = "Tell us who to address the parcel to."
@@ -52,6 +53,29 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // A delivery date is a request the studio honours if it can, so it has to be a real date in a window the
+  // studio can actually make: not in the past, not further out than the schedule reaches.
+  let deliveryDate: string | null = null
+  if (requestedDelivery) {
+    const parsed = new Date(`${requestedDelivery}T00:00:00Z`)
+    const today = new Date()
+    today.setUTCHours(0, 0, 0, 0)
+    const horizon = new Date(today)
+    horizon.setUTCDate(horizon.getUTCDate() + 60)
+    const invalid = !/^\d{4}-\d{2}-\d{2}$/.test(requestedDelivery) || Number.isNaN(parsed.getTime())
+    const outOfWindow = !invalid && (parsed < today || parsed > horizon)
+    if (invalid || outOfWindow) {
+      return new Response(JSON.stringify({
+        ok: false,
+        errors: { deliveryDate: invalid ? "Pick a date as YYYY-MM-DD." : "Choose a date in the next sixty days." }
+      }), {
+        status: 400,
+        headers: { "content-type": "application/json" }
+      })
+    }
+    deliveryDate = requestedDelivery
+  }
+
   const options = shippingOptionsFor(city, priced.subtotal - priced.discount)
   const option = options.find((entry) => entry.id === shippingId) || options[0]
 
@@ -69,7 +93,8 @@ export default defineEventHandler(async (event) => {
     total: priced.subtotal - priced.discount + option.price,
     shippingOption: option.name,
     eta: option.eta,
-    promo: priced.promo ? priced.promo.code : null
+    promo: priced.promo ? priced.promo.code : null,
+    deliveryDate
   })
 
   // Placing an order signs the visitor in: the account page can then render their orders on the

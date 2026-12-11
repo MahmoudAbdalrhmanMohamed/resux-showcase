@@ -126,6 +126,8 @@ export type Order = {
   shippingOption: string
   eta: string
   promo: string | null
+  /** The date the reader asked for, YYYY-MM-DD, or null when they left the choice to the studio. */
+  deliveryDate: string | null
 }
 
 export type ProductListResult = {

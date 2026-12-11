@@ -202,3 +202,23 @@ This is ordinary bidi behaviour, not a framework defect: Latin text in an RTL pa
 paragraph's direction, so trailing punctuation moves to the left. The fix is per element (`dir="ltr"` or
 `lang="en"` on Latin strings), and the store does not do it anywhere. Whether the i18n module should do it
 automatically, or the docs should say it is the app's job, is an open question.
+
+## RxDatePicker: a delivery-date step in the checkout
+
+The date field sits in step 02 of `/checkout`, server-rendered, with a hidden `deliveryDate` input that
+belongs to the order form through the `form` attribute. The picker is a Vue island (`DeliveryDate`) that
+writes the chosen value into that hidden field. Measured in Chromium: the picker renders as
+`input type=date` with `min` tomorrow and `max` sixty days out, choosing a date writes
+`2026-12-18` into the hidden field and updates the note, the order posts with
+`"deliveryDate":"2026-12-18"` in the response, and the placed order page renders "You asked for ...".
+
+Two things this flow found:
+
+1. A Vue island only mounts inside markup the server rendered. The checkout form waits for the browser to
+   read the cart (`v-if="ready"`), so an island placed inside that branch never mounts at all: no
+   container, no picker, no error. The date step moved above the gate for that reason, and the island
+   boundary is now a constraint the checkout design has to respect.
+2. A global route middleware that reads browser-only state answers 403 to every server-rendered load of
+   the route it guards, because the server has no cart to look at. The cart guard now returns early when
+   `window` is undefined; without that, a reader with items in this browser could not open `/checkout` at
+   all, and the failure looked like a permission error rather than a missing cart.

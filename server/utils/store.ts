@@ -56,6 +56,7 @@ export function createOrder(input: {
   shippingOption: string
   eta: string
   promo: string | null
+  deliveryDate?: string | null
 }): Order {
   const order: Order = {
     id: newOrderId(),
@@ -74,7 +75,8 @@ export function createOrder(input: {
     total: input.total,
     shippingOption: input.shippingOption,
     eta: input.eta,
-    promo: input.promo
+    promo: input.promo,
+    deliveryDate: input.deliveryDate ?? null
   }
   orders.set(order.id, order)
   return order
@@ -114,7 +116,8 @@ function seed(): void {
     total: 3450,
     shippingOption: "Standard, Cairo and Giza",
     eta: "Delivered 28 November",
-    promo: null
+    promo: null,
+    deliveryDate: null
   }
   const second: Order = {
     id: "NUN-9B2RM",
@@ -136,7 +139,8 @@ function seed(): void {
     total: 3069,
     shippingOption: "Express, next working day",
     eta: "Arrives 10 December",
-    promo: "SLOW10"
+    promo: "SLOW10",
+    deliveryDate: null
   }
   orders.set(first.id, first)
   orders.set(second.id, second)

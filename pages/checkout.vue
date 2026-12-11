@@ -23,6 +23,23 @@ function clear() {
 
 const pricing = ref<CartPricing | null>(null)
 const options = ref<ShippingOption[]>([])
+// The window the studio can actually deliver in: tomorrow at the earliest, sixty days out at most.
+const deliveryDateProps = computed(() => ({
+  inputId: "delivery-date",
+  min: deliveryWindow.min,
+  max: deliveryWindow.max,
+  label: "A day you would like it delivered",
+}))
+
+const deliveryWindow = (() => {
+  const iso = (date: Date) => date.toISOString().slice(0, 10)
+  const min = new Date()
+  min.setUTCDate(min.getUTCDate() + 1)
+  const max = new Date()
+  max.setUTCDate(max.getUTCDate() + 60)
+  return { min: iso(min), max: iso(max) }
+})()
+
 const shipping = ref("standard")
 const submitting = ref(false)
 const errors = ref<Record<string, string>>({})
@@ -81,8 +98,16 @@ function pickShipping(id: string) {
   shipping.value = id
 }
 
-async function placeOrder() {
+// The delivery date lives in a hidden field the island writes to, so the submitted form is where the
+// handler reads it. The handler stays free of DOM constructors, which resumability does not allow.
+function readDeliveryDate(submitter: unknown): string {
+  const form = (submitter as { target?: { elements?: Record<string, { value?: string }> } } | null)?.target
+  return String(form?.elements?.deliveryDate?.value || "")
+}
+
+async function placeOrder(event?: unknown) {
   if (submitting.value) return
+  const deliveryDate = readDeliveryDate(event)
   submitting.value = true
   errors.value = {}
   formError.value = ""
@@ -93,7 +118,8 @@ async function placeOrder() {
         customer: { ...form },
         items: payload.value,
         promo: promo.value,
-        shipping: shipping.value
+        shipping: shipping.value,
+        ...(deliveryDate ? { deliveryDate } : {})
       }
     })
     clear()
@@ -126,6 +152,18 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
          read it the page shows a neutral pending line rather than nothing: a hard refresh used
          to leave the heading and the copy, then empty space where the form should be. The empty
          state appears only once the cart has been read and is genuinely empty. -->
+    <!-- The date field is server-rendered on purpose: a Vue island only mounts inside markup the server
+         rendered, and everything below this point waits for the browser to read the cart. The hidden input
+         belongs to the form further down through the form attribute, so the value still submits with it. -->
+    <section class="step" style="margin-bottom: 24px">
+      <div class="step__head">
+        <span class="step__num">02</span>
+        <h2 class="h3">A day you would like it delivered</h2>
+      </div>
+      <input type="hidden" name="deliveryDate" id="delivery-date" form="checkout-form" value="" />
+      <VueIsland name="DeliveryDate" :props="deliveryDateProps" />
+    </section>
+
     <div class="cart-pending" v-if="!ready">
       <!-- Same rule as /cart: with scripts off, the live line would claim a read that cannot
            happen, so the noscript style hides it and the explanation below stays. -->
@@ -150,7 +188,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
     </div>
 
     <div class="checkout" v-else>
-      <form @submit.prevent="placeOrder">
+      <form id="checkout-form" @submit.prevent="placeOrder">
         <section class="step" style="border-top: 0">
           <div class="step__head">
             <span class="step__num">01</span>
@@ -193,7 +231,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
 
         <section class="step">
           <div class="step__head">
-            <span class="step__num">02</span>
+            <span class="step__num">03</span>
             <h2 class="h3">How it gets to you</h2>
           </div>
           <div class="stack" style="--stack: 10px">

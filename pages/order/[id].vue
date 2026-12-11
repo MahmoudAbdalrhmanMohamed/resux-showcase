@@ -45,9 +45,10 @@ useSeoMeta({ title: `Order ${id} — NŪN`, description: "Your order at the stud
       <p class="lede" v-if="placed">
         A receipt is on its way to {{ order.email }}. We pack on Sunday, Tuesday and Thursday, and
         you get a message when the courier has it.
+        <template v-if="order.deliveryDate">You asked for {{ formatDate(order.deliveryDate) }}.</template>
       </p>
       <p class="lede" v-else>
-        Placed {{ formatDate(order.createdAt) }} · {{ order.shippingOption }} · {{ order.eta }}
+        Placed {{ formatDate(order.createdAt) }} · {{ order.shippingOption }} · {{ order.eta }}<template v-if="order.deliveryDate"> · You asked for {{ formatDate(order.deliveryDate) }}</template>
       </p>
     </div>
 
