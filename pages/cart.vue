@@ -17,6 +17,8 @@ function thumb(key: ImageKey): string {
   return imageUrl(imageSrc(key), { width: 160, height: 200, fit: "cover", format: "webp" })
 }
 
+// Read from the plugin that provides it, so the promise is app configuration rather than page copy.
+const delivery = (useResuxApp().provides as { delivery?: { promise: string, freeOver: number, courier: string } }).delivery
 const items = useGlobalState<CartItem[]>("cart", () => [])
 const promo = useGlobalState<string>("cart-promo", () => "")
 const payload = computed(() => cartPayload(items.value))
@@ -146,6 +148,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
     <div class="shop-head">
       <p class="eyebrow">Cart</p>
       <h1 class="h1">Your objects</h1>
+        <p class="small muted" id="nun-delivery-promise">{{ delivery ? delivery.promise : "" }}</p>
     </div>
 
     <!-- The cart lives in this browser, so the server cannot know it. Until the browser has
