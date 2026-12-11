@@ -54,6 +54,13 @@ const freshId = placed?.order?.id
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message.slice(0, 140)))
+// The router dispatches this on document when a client navigation cannot load its payload.
+await page.addInitScript(() => {
+  globalThis.__NAV_EVENTS__ = []
+  document.addEventListener('resux:navigation-error', (event) => {
+    globalThis.__NAV_EVENTS__.push({ path: event?.detail?.path, message: event?.detail?.message })
+  })
+})
 await page.goto(`${base}/account`, { waitUntil: 'networkidle' })
 const href = `/order/${freshId}`
 const card = page.locator(`.order-card[href="${href}"]`)
@@ -71,6 +78,7 @@ const after = {
   eyebrow: (await page.locator('.eyebrow').first().textContent().catch(() => '')).trim().slice(0, 30),
   bodyText: (await page.locator('main').innerText().catch(() => '')).slice(0, 120).replace(/\s+/g, ' ')
 }
+const navEvents = await page.evaluate(() => globalThis.__NAV_EVENTS__ || [])
 await browser.close()
 await stopServer(b)
-console.log(JSON.stringify({ freshId, cardCount, staleHref: href, beforeH1, after, errors }, null, 2))
+console.log(JSON.stringify({ freshId, cardCount, staleHref: href, beforeH1, after, navEvents, errors }, null, 2))
