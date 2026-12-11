@@ -166,3 +166,11 @@ errors whether or not the probe asked for them. The settle rule is built in beca
 one probe used to sample a result count immediately after a client-side route change
 and printed a number that measured nothing; a rule every script has to remember is a
 rule that will be forgotten again.
+
+## Island events are a boundary, not a gap
+
+A Vue island is a leaf. It takes props and does not emit to the page around it, and a listener on
+`<VueIsland>` is now a build error rather than a binding that compiles into nothing. Measured before the
+compiler change (`probes/island-events.mjs`, `/lab/island`): the island mounted, its own clicks worked
+(count 0 -> 3), props arrived, and the page's handler never ran; the served container carried
+`data-rx-vue-island`, `data-rx-vue-trigger` and `data-rx-vue-props` and nothing for the listener.
