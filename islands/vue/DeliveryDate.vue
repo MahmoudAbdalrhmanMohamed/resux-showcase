@@ -18,9 +18,10 @@ function commit(value: string) {
 
 <template>
   <div class="delivery-date">
-    <label class="field__label" :for="`${props.inputId}-picker`" style="display: block; margin-bottom: 8px">{{ props.label }}</label>
+    <!-- The page's step heading already names the field, so the label here is programmatic only. -->
     <RxDatePicker
       :id="`${props.inputId}-picker`"
+      :aria-label="props.label"
       :model-value="date"
       :min="props.min"
       :max="props.max"

@@ -157,7 +157,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
          belongs to the form further down through the form attribute, so the value still submits with it. -->
     <section class="step" style="margin-bottom: 24px">
       <div class="step__head">
-        <span class="step__num">02</span>
+        <span class="step__num">01</span>
         <h2 class="h3">A day you would like it delivered</h2>
       </div>
       <input type="hidden" name="deliveryDate" id="delivery-date" form="checkout-form" value="" />
@@ -191,7 +191,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
       <form id="checkout-form" @submit.prevent="placeOrder">
         <section class="step" style="border-top: 0">
           <div class="step__head">
-            <span class="step__num">01</span>
+            <span class="step__num">02</span>
             <h2 class="h3">Who is it for</h2>
           </div>
           <div class="form-grid">

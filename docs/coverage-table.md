@@ -222,3 +222,14 @@ Two things this flow found:
    the route it guards, because the server has no cart to look at. The cart guard now returns early when
    `window` is undefined; without that, a reader with items in this browser could not open `/checkout` at
    all, and the failure looked like a permission error rather than a missing cart.
+
+## Harness lessons from the delivery-date capture
+
+A screenshot is only evidence of the state it was taken in. The first capture of the date step was taken
+after the order had been submitted, when the cart is cleared and the page body is empty, so it showed a
+checkout shell with nothing in it while the report claimed a picker. Capture on the load being measured,
+before any submit, and print the DOM from that same load beside it.
+
+A cleanup line can kill the measurement: `pkill -f "store/.output/server"` matches the shell's own command
+line, so everything after it in that command never runs, including a copy of the screenshot. Copy first,
+kill by PID or a narrower pattern, and check the file's timestamp before attaching it.
