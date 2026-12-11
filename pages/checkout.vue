@@ -155,7 +155,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
     <!-- The date field is server-rendered on purpose: a Vue island only mounts inside markup the server
          rendered, and everything below this point waits for the browser to read the cart. The hidden input
          belongs to the form further down through the form attribute, so the value still submits with it. -->
-    <section class="step" style="margin-bottom: 24px">
+    <section class="step" style="padding-bottom: 0; border-bottom: 1px solid var(--line)">
       <div class="step__head">
         <span class="step__num">01</span>
         <h2 class="h3">A day you would like it delivered</h2>
@@ -301,3 +301,11 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The delivery step sits above the checkout grid so its island can mount, so the grid's own top padding
+   would leave a gap between them that the later steps do not have. */
+.checkout {
+  padding-top: 0;
+}
+</style>
