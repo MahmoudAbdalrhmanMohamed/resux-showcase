@@ -19,9 +19,9 @@ async function shareClientOnly() {
 async function share() {
   status.value = "loading"
   try {
-    // The documented loader form (defineLazyPackage, then call it in a handler) fails the compiler:
-    // a handler may not capture the loader. Calling the composable inside the handler is the form that
-    // compiles, so that is what this flow measures.
+    // A loader built in script setup (defineLazyPackage) cannot be called from a handler: handlers resume
+    // without the setup scope that created them, and the compiler refuses the capture. Calling the
+    // composable inside the handler is the form that compiles, and the docs now show it that way.
     const qr = await useLazyPackage<{ toDataURL: (text: string) => Promise<string> }>("qrcode")
     image.value = await qr.toDataURL("https://nun.studio/shop/giza-vase")
     ready.value = usePackageReady("qrcode")
