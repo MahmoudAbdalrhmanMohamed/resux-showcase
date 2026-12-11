@@ -1,0 +1,5 @@
+{
+  "title": "Localization",
+  "intro": "The same page, in two languages.",
+  "greeting": "Hello {name}"
+}

@@ -14,8 +14,25 @@ export default defineResuxConfig({
     // opens the panel rather than with the page.
     lazy: ["qrcode"],
   },
+  i18n: {
+    defaultLocale: "en",
+    fallbackLocale: "en",
+    strategy: "prefix_except_default",
+    locales: [
+      { code: "en", name: "English", dir: "ltr" },
+      { code: "ar", name: "العربية", dir: "rtl" },
+    ],
+    messages: {
+      en: "./locales/en.json",
+      ar: "./locales/ar.json",
+    },
+    seo: { hreflang: true },
+  },
   modules: [
     "resux:security",
+    // Two locales for the lab page only: the shop stays English, and the Arabic route exists so the
+    // module's routing, direction and message loading are exercised for real.
+    "resuxjs/i18n",
     "resux:performance",
     ["resuxjs/ui", { defaultStyles: false, animations: { enabled: true, defaultPreset: "fade-up" } }],
     // Real SVG icons from the Phosphor set, inlined during SSR so the first paint has the glyph.

@@ -174,3 +174,15 @@ A Vue island is a leaf. It takes props and does not emit to the page around it, 
 compiler change (`probes/island-events.mjs`, `/lab/island`): the island mounted, its own clicks worked
 (count 0 -> 3), props arrived, and the page's handler never ran; the served container carried
 `data-rx-vue-island`, `data-rx-vue-trigger` and `data-rx-vue-props` and nothing for the listener.
+
+## i18n: two locales on a lab page, and the single-namespace catalog trap
+
+`resuxjs/i18n` runs with `en` and `ar` on `/lab/i18n` only; the shop stays English. Measured in Chromium:
+the switch goes to `/ar/lab/i18n` with `lang="ar"`, `dir="rtl"`, Arabic copy and an interpolated greeting,
+a reload on that URL stays Arabic because the route is real, switching back returns to `/lab/i18n`, and the
+head carries hreflang alternates for en, ar and x-default. No page errors.
+
+A catalog file whose whole top level is one namespace (`{"lab": {"title": ...}}`) produces no messages: the
+build warns "the messages are nested under locale names (lab)" and `t()` renders nothing. The same keys with
+a second top-level key present load fine, so the shape is read as a locale map only when it has a single
+object key. Give the file flat keys, or more than one namespace, until that is fixed.
