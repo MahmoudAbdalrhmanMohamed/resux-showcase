@@ -20,6 +20,15 @@ export default defineResuxConfig({
     ["resuxjs/ui", { defaultStyles: false, animations: { enabled: true, defaultPreset: "fade-up" } }],
     // Real SVG icons from the Phosphor set, inlined during SSR so the first paint has the glyph.
     ["resuxjs/icons", { collections: ["ph"], mode: "svg", ssr: true, defaultSize: "1.05rem" }],
+    // Dark and light mode for the lab page that exercises it. The shop keeps its own fixed palette, so the
+    // module's variables and its no-flash script are the only things it adds to a shop response.
+    ["resuxjs/theme", {
+      colors: {
+        light: { bg: "#f6f7f9", fg: "#1b1f23" },
+        dark: { bg: "#0f1419", fg: "#e8ecef" },
+      },
+      themeColor: { light: "#f6f7f9", dark: "#0f1419" },
+    }],
     ["resuxjs/fonts", {
       // The two families are self-hosted in public/fonts; the module owns the @font-face and the
       // zero-CLS fallback metrics that the hand-written blocks could not produce.
