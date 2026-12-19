@@ -58,10 +58,14 @@
 .sheet-menu, .sheet-pop { display: inline-block; position: relative; }
 .sheet-menu ul { position: absolute; z-index: 30; background: #fff; border: 1px solid #ece6da; list-style: none; margin: 6px 0 0; padding: 6px; min-width: 190px; }
 .sheet-menu li button { all: unset; cursor: pointer; display: block; padding: 8px 10px; font-size: 0.9rem; }
-.sheet-pop > div { position: absolute; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 260px; font-size: 0.85rem; }
-/* The popover and dropdown copy the trigger's class onto their content wrapper, so the
-   panel is a nested element of the same class. Position that, not the first child. */
-.sheet-pop .sheet-pop, .sheet-menu .sheet-menu { position: absolute; top: 100%; left: 0; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 280px; font-size: 0.85rem; }
+.sheet-menu .chev { margin-left: 4px; font-size: 0.8rem; }
+.sheet-pop > div:first-child { position: static; }
+/* The panel is the popover's second child, and it carries no class of its own: attributes
+   reach only the component root now, so the panel cannot be selected by a class it used to
+   inherit from the trigger. Position it by position in the tree, and give it a width - the
+   popover itself is only as wide as the trigger, so shrink-to-fit would make it unreadable. */
+.sheet-pop > div:nth-child(2) { position: absolute; top: 100%; left: 0; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; width: 280px; max-width: 280px; font-size: 0.85rem; }
+.sheet-menu .sheet-menu { position: absolute; top: 100%; left: 0; z-index: 30; background: #fff; border: 1px solid #ece6da; padding: 12px; max-width: 280px; font-size: 0.85rem; }
 .sheet-menu .sheet-menu { list-style: none; margin: 6px 0 0; padding: 6px; min-width: 190px; }
 .sheet-menu .sheet-menu li button { all: unset; cursor: pointer; display: block; padding: 8px 10px; font-size: 0.9rem; }
 /* Unstyled verification code: one visually hidden input plus six display cells.

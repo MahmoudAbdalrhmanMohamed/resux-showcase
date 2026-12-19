@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RxAccordion, RxAlert, RxAvatar, RxBadge, RxButton, RxDivider, RxDropdown, RxIcon, RxKbd, RxModal, RxPopover, RxTabs, RxVerificationCode } from 'resuxjs/ui'
+import { RxAccordion, RxAlert, RxAvatar, RxBadge, RxButton, RxDivider, RxDropdown, RxKbd, RxModal, RxPopover, RxTabs, RxVerificationCode } from 'resuxjs/ui'
 
 const props = defineProps<{
   orderId: string
@@ -89,7 +89,7 @@ async function verify() {
     <div class="sheet-actions">
       <RxDropdown unstyled class="sheet-menu" :items="menu" :open="menuOpen">
         <template #trigger>
-          <RxButton unstyled class="btn" @click="menuOpen = !menuOpen">More <RxIcon unstyled name="chevron-down" size="14px" /></RxButton>
+          <RxButton unstyled class="btn" @click="menuOpen = !menuOpen">More <span class="chev" aria-hidden="true">▾</span></RxButton>
         </template>
       </RxDropdown>
       <RxButton unstyled class="btn" @click="helpOpen = true">Open the dialog</RxButton>
