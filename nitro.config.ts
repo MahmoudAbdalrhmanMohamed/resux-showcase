@@ -10,8 +10,8 @@ function getServerPlugins(): string[] {
 }
 
 function getResuxGeneratedPlugins(): string[] {
-  const file = path.resolve(".resux-nitro/plugins/resux-halal-guard.ts");
-  return existsSync(file) ? [file] : [];
+  const files = ["resux-halal-guard.ts", "resux-public-range.ts"].map((name) => path.resolve(".resux-nitro/plugins", name));
+  return files.filter((file) => existsSync(file));
 }
 
 export default {
