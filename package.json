@@ -13,7 +13,7 @@
     "test": "node tests/run.mjs",
     "deploy": "node scripts/deploy.mjs",
     "build:node": "NITRO_PRESET=node-server resux build",
-    "build:vercel": "NITRO_PRESET=vercel resux build"
+    "build:vercel": "NITRO_PRESET=vercel resux build && node scripts/assert-island-artifact.mjs"
   },
   "dependencies": {
     "resuxjs": "^1.18.0"
