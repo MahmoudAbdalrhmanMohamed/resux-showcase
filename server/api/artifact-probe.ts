@@ -1,31 +1,41 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { join, dirname } from 'node:path';
 
-// Temporary diagnostic for the island deploy investigation. Reports what the deployed
-// function can actually see, so the question "is the compiled SSR bundle in the function"
-// is answered from inside the function rather than from a build log.
+// Temporary diagnostic (preview only): ask the runtime's own manifest resolution what it
+// picks and whether the island renderer map it hands the renderer actually holds a function
+// for CheckoutForm. Answers "different manifest" vs "renderer present but unused".
 export default defineEventHandler(async () => {
   const cwd = process.cwd();
-  const resuxDir = join(cwd, '.resux');
-  const bundleIndex = join(resuxDir, 'server-bundle', 'index.mjs');
-  const chunksDir = join(resuxDir, 'server-bundle', 'chunks');
-  const out: Record<string, unknown> = {
-    cwd,
-    cwdListing: (() => { try { return readdirSync(cwd).slice(0, 40); } catch (e) { return String(e); } })(),
-    resuxExists: existsSync(resuxDir),
-    resuxListing: (() => { try { return readdirSync(resuxDir); } catch (e) { return String(e); } })(),
-    bundleIndexExists: existsSync(bundleIndex),
-    chunks: (() => { try { return readdirSync(chunksDir); } catch (e) { return String(e); } })(),
-  };
+  const outDir = join(cwd, '.resux');
+  const out: Record<string, unknown> = { cwd, outDir };
   try {
-    const mod: any = await import(bundleIndex);
-    const manifest = mod.manifest ?? mod.default ?? mod;
-    const islands = manifest?.islands ?? manifest?.vueIslands ?? null;
-    out.bundleImported = true;
-    out.islandKeys = islands ? Object.keys(islands) : null;
+    const req = createRequire(import.meta.url);
+    const nodeEntry = req.resolve('resuxjs/node');
+    const runtimePath = join(dirname(nodeEntry), 'server/runtime.js');
+    out.runtimePath = runtimePath;
+    const mod: any = await import(pathToFileURL(runtimePath).href);
+    out.hasImportManifest = typeof mod.importManifest;
+    const manifest: any = await mod.importManifest(outDir, false);
+    out.manifestKeys = Object.keys(manifest ?? {}).slice(0, 40);
+    out.features = manifest?.features ?? null;
+    const renderers = manifest?.vueIslandRenderers;
+    out.rendererKeys = renderers ? Object.keys(renderers) : null;
+    out.checkoutRendererType = typeof renderers?.['CheckoutForm'];
+    if (typeof renderers?.['CheckoutForm'] === 'function') {
+      try {
+        const html = await renderers['CheckoutForm']({ cities: ['Cairo'], items: [{ name: 'x', qty: 1, total: 1 }], subtotal: 1, delivery: 0, freeFrom: 0 });
+        out.renderOk = true;
+        out.renderHtml = String(html).slice(0, 160);
+      } catch (e: any) {
+        out.renderOk = false;
+        out.renderError = String(e?.message ?? e);
+        out.renderStack = String(e?.stack ?? '').split('\n').slice(0, 5);
+      }
+    }
   } catch (e: any) {
-    out.bundleImported = false;
-    out.bundleImportError = String(e?.message ?? e);
+    out.error = String(e?.message ?? e);
+    out.stack = String(e?.stack ?? '').split('\n').slice(0, 5);
   }
   return out;
 });
