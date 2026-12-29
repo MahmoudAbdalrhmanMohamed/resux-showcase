@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { isWarmImagesEntrypoint, normalizeBase, resolveWarmBase } from '../scripts/warm-images.mjs';
+import { assertNoWarmArgument, isWarmImagesEntrypoint, normalizeBase } from '../scripts/warm-images.mjs';
 import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
 import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
 import { buildShopHref } from '../utils/shopFilters.mjs';
@@ -117,18 +117,22 @@ for (const testCase of warmBaseCases) {
   ok(passed, 'warm-image base: ' + testCase.label, testCase.expected === null ? (accepted ? actual : 'rejected') : actual);
 }
 
-// The command line takes the deployment to warm; only a missing argument falls back to production.
-const deploymentBase = 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app';
-ok(
-  resolveWarmBase(['node', 'scripts/warm-images.mjs']) === 'https://nun-studio.vercel.app',
-  'warm-image base: no argument warms the production origin',
-  resolveWarmBase(['node', 'scripts/warm-images.mjs'])
-);
-ok(
-  resolveWarmBase(['node', 'scripts/warm-images.mjs', deploymentBase + '/']) === deploymentBase,
-  'warm-image base: the deployment argument is the origin warmed',
-  resolveWarmBase(['node', 'scripts/warm-images.mjs', deploymentBase + '/'])
-);
+// A target named on the command line must not be silently dropped: the run would warm
+// production while looking like it warmed that target, so the script refuses it instead.
+let argumentRefused = false;
+try {
+  assertNoWarmArgument(['node', 'scripts/warm-images.mjs', 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app'])
+} catch {
+  argumentRefused = true
+}
+ok(argumentRefused, 'warm-image run refuses a target argument instead of ignoring it');
+let plainRunAllowed = true;
+try {
+  assertNoWarmArgument(['node', 'scripts/warm-images.mjs'])
+} catch {
+  plainRunAllowed = false
+}
+ok(plainRunAllowed, 'warm-image run with no argument warms production');
 
 
 // 1. quick add from home

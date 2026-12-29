@@ -30,8 +30,16 @@ export function normalizeBase(input = DEFAULT_BASE) {
   return url.origin;
 }
 
-export function resolveWarmBase(argv = process.argv) {
-  return normalizeBase(argv[2]);
+/**
+ * Warming a target named on the command line was the silent-failure path: a mistyped or
+ * preview URL warmed production while the run looked like it had warmed that URL. Preview
+ * deployments also sit behind Vercel authentication, so there is nothing to warm there.
+ * The script warms production only and refuses an argument instead of ignoring it.
+ */
+export function assertNoWarmArgument(argv = process.argv) {
+  if (argv[2]) {
+    throw new Error('warm-images: warms the production origin only; it takes no argument');
+  }
 }
 
 export function isWarmImagesEntrypoint(moduleUrl, invokedPath) {
@@ -76,5 +84,6 @@ async function warmImages(base) {
 }
 
 if (isWarmImagesEntrypoint(import.meta.url, process.argv[1])) {
-  await warmImages(resolveWarmBase());
+  assertNoWarmArgument();
+  await warmImages(normalizeBase(DEFAULT_BASE));
 }
