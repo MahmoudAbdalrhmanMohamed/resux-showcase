@@ -65,6 +65,8 @@ ok(
   logControlSample
 );
 
+const plainHttpBase = new URL('https://nun-studio.vercel.app');
+plainHttpBase.protocol = 'http:';
 const warmBaseCases = [
   { label: 'default origin', input: undefined, expected: 'https://nun-studio.vercel.app' },
   {
@@ -72,7 +74,7 @@ const warmBaseCases = [
     input: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app/',
     expected: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app'
   },
-  { label: 'plain HTTP origin', input: 'http://nun-studio.vercel.app', expected: null },
+  { label: 'plain HTTP origin', input: plainHttpBase.origin, expected: null },
   { label: 'loopback host', input: 'http://127.0.0.1', expected: null },
   { label: 'metadata host', input: 'http://169.254.169.254', expected: null },
   { label: 'unrelated host', input: 'https://example.org', expected: null },
