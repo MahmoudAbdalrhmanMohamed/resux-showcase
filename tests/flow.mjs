@@ -77,6 +77,10 @@ if (process.platform !== 'win32') {
     ok(
       isWarmImagesEntrypoint(pathToFileURL(warmImagesPath).href, warmImagesLink),
       'warm-image entry guard recognizes a symlink to the script'
+    )
+    ok(
+      !isWarmImagesEntrypoint(pathToFileURL(warmImagesPath).href, join(tempDir, 'not-a-file.mjs')),
+      'warm-image entry guard ignores a missing invocation path'
     );
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
