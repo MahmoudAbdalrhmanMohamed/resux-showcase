@@ -1,23 +1,67 @@
-// Post-deploy warm-up: request every image transform the store's pages use, so the
-// first real visitor does not pay the cold transform cost.
-const base = process.argv[2] || 'https://nun-studio.vercel.app'
-const pages = ['/', '/shop', '/collections', '/journal', '/studio', '/shop/giza-vase', '/shop/zaghloul-lamp', '/shop/lotus-mirror', '/shop/bahr-bowl']
-const urls = new Set()
-for (const p of pages) {
-  const html = await (await fetch(base + p)).text()
-  for (const m of html.matchAll(/\/__resux\/image\?[^"'\s]+/g)) urls.add(m[0].replace(/&amp;/g, '&'))
-}
-const list = [...urls]
-let ok = 0, bytes = 0
-const started = Date.now()
-const queue = [...list]
-async function worker() {
-  while (queue.length) {
-    const u = queue.shift()
-    const r = await fetch(base + u)
-    if (r.ok) { ok++; bytes += (await r.arrayBuffer()).byteLength }
-    else console.error('fail', r.status, u)
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_BASE = 'https://nun-studio.vercel.app';
+const DEPLOYMENT_HOST = /^nun-studio-[a-z0-9]+(?:-[a-z0-9]+)*-deloyvercel-2719s-projects\.vercel\.app$/;
+
+export function normalizeBase(input = DEFAULT_BASE) {
+  let url;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new Error('warm-images: base must be an approved NŪN HTTPS origin');
   }
+
+  const isApprovedHost = url.hostname === 'nun-studio.vercel.app' || DEPLOYMENT_HOST.test(url.hostname);
+  if (
+    url.protocol !== 'https:' ||
+    !isApprovedHost ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error('warm-images: base must be an approved NŪN HTTPS origin');
+  }
+
+  return url.origin;
 }
-await Promise.all([worker(), worker(), worker(), worker()])
-console.log(`warmed ${ok}/${list.length} transforms, ${Math.round(bytes / 1024)} KB, ${Date.now() - started}ms`)
+
+async function warmImages(base) {
+  const pages = ['/', '/shop', '/collections', '/journal', '/studio', '/shop/giza-vase', '/shop/zaghloul-lamp', '/shop/lotus-mirror', '/shop/bahr-bowl'];
+  const urls = new Set();
+  for (const page of pages) {
+    const response = await fetch(base + page, { redirect: 'error' });
+    const html = await response.text();
+    for (const match of html.matchAll(/\/__resux\/image\?[^"'\s]+/g)) {
+      urls.add(match[0].replace(/&amp;/g, '&'));
+    }
+  }
+
+  const list = [...urls];
+  let ok = 0;
+  let bytes = 0;
+  const started = Date.now();
+  const queue = [...list];
+  async function worker() {
+    while (queue.length) {
+      const url = queue.shift();
+      const response = await fetch(base + url, { redirect: 'error' });
+      if (response.ok) {
+        ok += 1;
+        bytes += (await response.arrayBuffer()).byteLength;
+      } else {
+        console.error('fail', response.status, url);
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  console.log(`warmed ${ok}/${list.length} transforms, ${Math.round(bytes / 1024)} KB, ${Date.now() - started}ms`);
+}
+
+const entryPath = process.argv[1] ? resolve(process.argv[1]) : '';
+if (entryPath && fileURLToPath(import.meta.url) === entryPath) {
+  await warmImages(normalizeBase(process.argv[2] || DEFAULT_BASE));
+}
