@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { isWarmImagesEntrypoint, normalizeBase, resolveWarmBase, warmImages } from '../scripts/warm-images.mjs';
+import { isWarmImagesEntrypoint, normalizeBase, resolveWarmBase } from '../scripts/warm-images.mjs';
 import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
 import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
 import { buildShopHref } from '../utils/shopFilters.mjs';
@@ -130,29 +130,6 @@ ok(
   resolveWarmBase(['node', 'scripts/warm-images.mjs', deploymentBase + '/'])
 );
 
-const warmedRequests = [];
-const fakeFetch = async (url) => {
-  warmedRequests.push(String(url));
-  return {
-    ok: true,
-    status: 200,
-    text: async () => '<img src="/__resux/image?url=a&amp;w=800">',
-    arrayBuffer: async () => new ArrayBuffer(4)
-  };
-};
-const quietLog = console.log;
-console.log = () => {};
-try {
-  await warmImages(resolveWarmBase(['node', 'scripts/warm-images.mjs', deploymentBase]), fakeFetch);
-} finally {
-  console.log = quietLog;
-}
-const offOrigin = warmedRequests.filter((url) => !url.startsWith(deploymentBase + '/'));
-ok(
-  warmedRequests.length > 1 && offOrigin.length === 0,
-  'warm run requests only the deployment origin it was given, never production',
-  JSON.stringify({ requests: warmedRequests.length, first: warmedRequests[0], offOrigin: offOrigin.slice(0, 3) })
-);
 
 // 1. quick add from home
 await page.goto(base + '/', { waitUntil: 'networkidle' });

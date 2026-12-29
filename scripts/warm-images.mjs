@@ -43,11 +43,11 @@ export function isWarmImagesEntrypoint(moduleUrl, invokedPath) {
   }
 }
 
-export async function warmImages(base, fetchImpl = fetch) {
+async function warmImages(base) {
   const pages = ['/', '/shop', '/collections', '/journal', '/studio', '/shop/giza-vase', '/shop/zaghloul-lamp', '/shop/lotus-mirror', '/shop/bahr-bowl'];
   const urls = new Set();
   for (const page of pages) {
-    const response = await fetchImpl(base + page, { redirect: 'error' });
+    const response = await fetch(base + page, { redirect: 'error' });
     const html = await response.text();
     for (const match of html.matchAll(/\/__resux\/image\?[^"'\s]+/g)) {
       urls.add(match[0].replace(/&amp;/g, '&'));
@@ -62,7 +62,7 @@ export async function warmImages(base, fetchImpl = fetch) {
   async function worker() {
     while (queue.length) {
       const url = queue.shift();
-      const response = await fetchImpl(base + url, { redirect: 'error' });
+      const response = await fetch(base + url, { redirect: 'error' });
       if (response.ok) {
         ok += 1;
         bytes += (await response.arrayBuffer()).byteLength;
