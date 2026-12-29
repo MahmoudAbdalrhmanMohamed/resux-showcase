@@ -8,6 +8,7 @@ import type { CartItem, CartPricing, ShippingOption } from "~/types/store"
 
 import { cartPayload, readStoredCart, readStoredPromo, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
 import { formatPrice } from "~/utils/format"
+import { applyFailedShippingQuote } from "~/utils/failedShippingQuoteState.mjs"
 
 const router = useRouter()
 const items = useGlobalState<CartItem[]>("cart", () => [])
@@ -96,10 +97,11 @@ async function loadShipping(): Promise<boolean> {
       : nextOptions[0].id
     return true
   } catch {
-    if (requestId === shippingRequestId && form.city === city) {
-      options.value = []
-      shipping.value = ""
-      shippingError.value = `Could not get delivery options for ${city}. Retry the quote.`
+    const failedState = { options: options.value, shipping: shipping.value, shippingError: shippingError.value }
+    if (applyFailedShippingQuote(failedState, requestId, shippingRequestId, city, form.city)) {
+      options.value = failedState.options as ShippingOption[]
+      shipping.value = failedState.shipping
+      shippingError.value = failedState.shippingError
     }
     return false
   } finally {

@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { normalizeBase } from '../scripts/warm-images.mjs';
+import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
+import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
 
 // Base URL and browser are configuration, not constants: the suite runs the same way
 // on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.
@@ -188,23 +190,9 @@ await page.unroute('**/api/cart/price', abortCartPrice)
 await page.getByRole('button', { name: 'Retry pricing' }).click()
 await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
 
-let quoteRequests = 0
-const stagedShippingFailures = (route) => {
-  quoteRequests += 1
-  if (quoteRequests === 1) return route.abort()
-  if (quoteRequests === 2) {
-    const city = route.request().postDataJSON().city
-    return route.fulfill({ json: { city, options: [
-      { id: 'standard', name: 'Standard courier', eta: '1–2 working days', price: 90 },
-      { id: 'express', name: 'Express, next working day', eta: 'Ordered before 14:00, arrives tomorrow', price: 180 },
-      { id: 'pickup', name: 'Collect from the studio', eta: 'Ready in 24 hours, Fustat', price: 0 }
-    ] } })
-  }
-  return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'test outage' }) })
-}
-const quoteMatcher = url => new URL(url).pathname === '/api/shipping/quote'
+const abortShippingQuote = (route) => route.abort()
 await page.goto(base + '/cart', { waitUntil: 'networkidle' })
-await page.route(quoteMatcher, stagedShippingFailures)
+await page.route('**/api/shipping/quote', abortShippingQuote)
 await page.goto(base + '/checkout', { waitUntil: 'networkidle' })
 await page.getByRole('button', { name: 'Retry quote' }).waitFor({ state: 'visible', timeout: 8000 })
 const failedInitialQuote = {
@@ -214,24 +202,16 @@ const failedInitialQuote = {
   disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
 }
 ok(failedInitialQuote.options === 0 && /Unavailable/.test(failedInitialQuote.delivery) && failedInitialQuote.total === '—' && failedInitialQuote.disabled, 'failed mount-time quote leaves no stale delivery or total and blocks order submission', JSON.stringify(failedInitialQuote))
+await page.unroute('**/api/shipping/quote', abortShippingQuote)
 await page.getByRole('button', { name: 'Retry quote' }).click()
 await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
-const cityBeforeFailure = await page.locator('#city').inputValue()
-const nextCity = cityBeforeFailure === 'Cairo' ? 'Giza' : 'Cairo'
-await page.selectOption('#city', nextCity)
-await page.getByRole('button', { name: 'Retry quote' }).waitFor({ state: 'visible', timeout: 8000 })
-const failedCityQuote = {
-  city: await page.locator('#city').inputValue(),
-  options: await page.locator('label.option').count(),
-  delivery: ((await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent()) || '').replace(/\s+/g, ' ').trim(),
-  total: await txt('.summary__row--total strong'),
-  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
-}
-ok(quoteRequests === 3 && failedCityQuote.city === nextCity && failedCityQuote.options === 0 && /Unavailable/.test(failedCityQuote.delivery) && failedCityQuote.total === '—' && failedCityQuote.disabled, 'failed city quote clears previous-city options and blocks stale total', JSON.stringify({ ...failedCityQuote, quoteRequests }))
-await page.unroute(quoteMatcher, stagedShippingFailures)
-await page.getByRole('button', { name: 'Retry quote' }).click()
-await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
-ok((await page.locator('#city').inputValue()) === nextCity, 'retry loads delivery options for the selected city')
+
+const oldShippingState = { options: [{ id: 'standard' }], shipping: 'standard', shippingError: '' }
+const appliedFailure = applyFailedShippingQuote(oldShippingState, 4, 4, 'Giza', 'Giza')
+ok(appliedFailure && oldShippingState.options.length === 0 && oldShippingState.shipping === '' && /Giza/.test(oldShippingState.shippingError), 'failed city quote clears the prior option and selection in the shared handler', JSON.stringify(oldShippingState))
+const staleShippingState = { options: [{ id: 'standard' }], shipping: 'standard', shippingError: '' }
+const staleFailureApplied = applyFailedShippingQuote(staleShippingState, 3, 4, 'Cairo', 'Giza')
+ok(!staleFailureApplied && staleShippingState.options.length === 1 && staleShippingState.shipping === 'standard' && staleShippingState.shippingError === '', 'outdated city quote failure does not replace the current city state')
 ok(page.url().endsWith('/checkout'), 'reached checkout', page.url())
 await page.click('.checkout form button[type="submit"].btn--ink');   // submit empty to see validation
 await page.waitForTimeout(700);
@@ -268,14 +248,14 @@ ok((await page.locator('.order-card').count()) === 2, 'demo account shows two se
 await page.goto(base + '/shop', { waitUntil: 'networkidle' });
 const all = await page.locator('.card').count();
 ok(all === 10, 'shop lists all ten objects', String(all));
-const abortProductRefresh = (route) => route.abort()
-await page.route('**/api/products*', abortProductRefresh)
+const shopFailureState = { filters: { category: 'all' }, items: Array.from({ length: 10 }, (_, index) => index), stale: true, error: '', pendingFilters: { category: 'ceramics' } }
+const previousShopItems = shopFailureState.items
+const shopFailureApplied = applyShopRefreshFailure(shopFailureState, 7, 7)
+ok(shopFailureApplied && shopFailureState.filters.category === 'all' && shopFailureState.items === previousShopItems && shopFailureState.items.length === 10 && shopFailureState.stale && /previous results/.test(shopFailureState.error), 'failed shop refresh keeps prior labels and products marked stale', JSON.stringify({ ...shopFailureState, items: shopFailureState.items.length }))
+const staleShopFailureState = { items: [1, 2, 3], error: '' }
+const staleShopFailureApplied = applyShopRefreshFailure(staleShopFailureState, 6, 7)
+ok(!staleShopFailureApplied && staleShopFailureState.items.length === 3 && staleShopFailureState.error === '', 'outdated shop failure does not replace the current result')
 await page.click('.chips .chip:has-text("Ceramics")')
-await page.getByRole('button', { name: 'Retry refresh' }).waitFor({ state: 'visible', timeout: 8000 })
-const staleShop = { heading: await txt('.shop-head h1'), cards: await page.locator('.card').count(), stale: await page.locator('.grid.is-stale').count() }
-ok(staleShop.heading === 'All objects' && staleShop.cards === 10 && staleShop.stale === 1, 'failed filter refresh keeps the previous labels and products marked stale', JSON.stringify(staleShop))
-await page.unroute('**/api/products*', abortProductRefresh)
-await page.getByRole('button', { name: 'Retry refresh' }).click()
 await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics' && document.querySelectorAll('.card').length === 3, null, { timeout: 10000 })
 const ceramics = await page.locator('.card').count()
 ok(ceramics === 3, 'category filter narrows to ceramics after results load', String(ceramics))

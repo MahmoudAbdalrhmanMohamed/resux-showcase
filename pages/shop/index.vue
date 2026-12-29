@@ -4,6 +4,7 @@ import type { Facets, Product, ProductListResult } from "~/types/store"
 
 import { watch } from "vue"
 import { plural } from "~/utils/format"
+import { applyShopRefreshFailure } from "~/utils/shopRefreshFailure.mjs"
 
 const route = useRoute()
 
@@ -120,10 +121,8 @@ async function refresh(filters: ShopFilters = filtersFromRoute()) {
     pendingFilters.value = null
     stale.value = false
   } catch {
-    if (id !== requestId) return
-    refreshError.value = items.value.length > 0
-      ? "Could not refresh products. Showing the previous results."
-      : "Could not load products. Try again."
+    const failedState = { items: items.value, error: refreshError.value }
+    if (applyShopRefreshFailure(failedState, id, requestId)) refreshError.value = failedState.error
   } finally {
     if (id === requestId) loading.value = false
   }
