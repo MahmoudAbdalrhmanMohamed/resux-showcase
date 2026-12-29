@@ -8,7 +8,7 @@ import type { CartItem, CartPricing, ShippingOption } from "~/types/store"
 
 import { cartPayload, readStoredCart, readStoredPromo, writeStoredCart, writeStoredPromo } from "~/composables/useCart"
 import { formatPrice } from "~/utils/format"
-import { applyFailedShippingQuote } from "~/utils/failedShippingQuoteState.mjs"
+import { applyFailedShippingQuote } from "~/utils/failedShippingQuoteState"
 
 const router = useRouter()
 const items = useGlobalState<CartItem[]>("cart", () => [])

@@ -1,12 +1,25 @@
+export type ShopFilterState = {
+  category: string
+  collection: string
+  sort: string
+  max: number
+  search: string
+}
+
+export type ShopFilterPatch = {
+  category?: string
+  collection?: string
+  sort?: string
+  max?: number
+  q?: string
+}
+
 /**
  * Build the link a shop control points at, from the filters the page is showing
  * plus the one control being changed. The caller passes the pending request's
  * filters when a refresh is in flight, so a second click keeps that selection.
- * @param {{ category: string, collection: string, sort: string, max: number, search: string }} filters
- * @param {{ category?: string, collection?: string, sort?: string, max?: number, q?: string }} patch
- * @returns {string}
  */
-export function buildShopHref(filters, patch = {}) {
+export function buildShopHref(filters: ShopFilterState, patch: ShopFilterPatch = {}): string {
   const nextCategory = patch.category ?? filters.category
   const nextCollection = patch.collection ?? filters.collection
   const nextSort = patch.sort ?? filters.sort
