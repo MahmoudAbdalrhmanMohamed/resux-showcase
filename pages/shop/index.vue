@@ -7,6 +7,8 @@ import { plural } from "~/utils/format"
 
 const route = useRoute()
 
+type ShopFilters = { category: string, collection: string, sort: string, max: number, search: string }
+
 function queryValue(name: string, fallback = ""): string {
   const bag = route.query as Record<string, unknown>
   const raw = bag?.[name]
@@ -14,30 +16,44 @@ function queryValue(name: string, fallback = ""): string {
   return String(raw)
 }
 
-const category = ref(queryValue("category", "all") || "all")
-const collection = ref(queryValue("collection", "all") || "all")
-const sort = ref(queryValue("sort", "curated") || "curated")
-const max = ref(Number(queryValue("max", "0")) || 0)
-const search = ref(queryValue("q", ""))
+function filtersFromRoute(): ShopFilters {
+  return {
+    category: queryValue("category", "all") || "all",
+    collection: queryValue("collection", "all") || "all",
+    sort: queryValue("sort", "curated") || "curated",
+    max: Number(queryValue("max", "0")) || 0,
+    search: queryValue("q", "")
+  }
+}
+
+const initialFilters = filtersFromRoute()
+const category = ref(initialFilters.category)
+const collection = ref(initialFilters.collection)
+const sort = ref(initialFilters.sort)
+const max = ref(initialFilters.max)
+const search = ref(initialFilters.search)
 const loading = ref(false)
 
-function listUrl(): string {
+function listUrl(filters: ShopFilters): string {
   const params = new URLSearchParams()
-  params.set("category", category.value)
-  params.set("collection", collection.value)
-  params.set("sort", sort.value)
+  params.set("category", filters.category)
+  params.set("collection", filters.collection)
+  params.set("sort", filters.sort)
   params.set("pageSize", "24")
-  if (max.value > 0) params.set("max", String(max.value))
-  if (search.value.trim()) params.set("q", search.value.trim())
+  if (filters.max > 0) params.set("max", String(filters.max))
+  if (filters.search.trim()) params.set("q", filters.search.trim())
   return `/api/products?${params.toString()}`
 }
 
-const initial = await useAsyncData("shop:list", () => $fetch<ProductListResult>(listUrl()))
+const initial = await useAsyncData("shop:list", () => $fetch<ProductListResult>(listUrl(initialFilters)))
 const facetRes = await useAsyncData("shop:facets", () => $fetch<Facets>("/api/facets"))
 
 const items = ref<Product[]>(initial.data.value?.items ?? [])
 const total = ref(initial.data.value?.total ?? 0)
 const facets = computed<Facets | null>(() => facetRes.data.value ?? null)
+const refreshError = ref(initial.error.value ? "Could not load products. Try again." : "")
+const stale = ref(Boolean(initial.error.value))
+let pendingFilters = ref<ShopFilters | null>(initial.error.value ? initialFilters : null)
 
 const sorts = [
   { id: "curated", label: "Curated" },
@@ -84,33 +100,46 @@ function shopHref(patch: { category?: string; collection?: string; sort?: string
 
 let requestId = 0
 
-async function refresh() {
+async function refresh(filters: ShopFilters = filtersFromRoute()) {
   // Two quick filter clicks can land out of order; only the newest answer may win.
   const id = ++requestId
+  pendingFilters.value = filters
+  stale.value = true
   loading.value = true
+  refreshError.value = ""
   try {
-    const result = await $fetch<ProductListResult>(listUrl())
+    const result = await $fetch<ProductListResult>(listUrl(filters))
     if (id !== requestId) return
+    category.value = filters.category
+    collection.value = filters.collection
+    sort.value = filters.sort
+    max.value = filters.max
+    search.value = filters.search
     items.value = result.items
     total.value = result.total
+    pendingFilters.value = null
+    stale.value = false
+  } catch {
+    if (id !== requestId) return
+    refreshError.value = items.value.length > 0
+      ? "Could not refresh products. Showing the previous results."
+      : "Could not load products. Try again."
   } finally {
     if (id === requestId) loading.value = false
   }
 }
 
+function retryRefresh() {
+  if (loading.value) return
+  void refresh(pendingFilters.value || filtersFromRoute())
+}
+
 // A link click can also be handled in place; when the URL changes, follow it.
-// Resux route context has path, params and query, not Vue Router fullPath: watching it never fired, so the filters
-// kept the previous page state after a link navigation. Watch the parts that exist.
+// Keep the last successful controls and heading paired with the visible list while the new
+// request is pending. Commit both together only after the matching result arrives.
 watch(
   () => JSON.stringify({ path: route.path, query: route.query }),
-  () => {
-    category.value = queryValue("category", "all") || "all"
-    collection.value = queryValue("collection", "all") || "all"
-    sort.value = queryValue("sort", "curated") || "curated"
-    max.value = Number(queryValue("max", "0")) || 0
-    search.value = queryValue("q", "")
-    refresh()
-  }
+  () => { void refresh(filtersFromRoute()) }
 )
 
 const hasFilters = computed(
@@ -177,6 +206,11 @@ useSeoMeta({
         <span class="small muted">{{ total }} {{ plural(total, "object", "objects") }}</span>
         <ResuxLink class="chip" v-if="hasFilters" to="/shop">Clear filters</ResuxLink>
       </div>
+      <p class="small muted" role="status" v-if="loading">Updating the product list...</p>
+      <div class="banner banner--error" role="alert" v-if="refreshError">
+        <span>{{ refreshError }}</span>
+        <button class="btn btn--line" type="button" @click="retryRefresh" :disabled="loading">Retry refresh</button>
+      </div>
 
       <div class="chips" style="margin-bottom: 26px" role="group" aria-label="Filter by price">
         <ResuxLink
@@ -190,11 +224,11 @@ useSeoMeta({
         </ResuxLink>
       </div>
 
-      <div class="grid" :class="{ 'is-loading': loading }">
+      <div class="grid" :class="{ 'is-loading': loading, 'is-stale': stale }" :aria-busy="loading">
         <ProductCard v-for="(product, index) in items" :key="product.slug" :product="product" :priority="index === 0" />
       </div>
 
-      <div class="empty" v-if="!loading && items.length === 0">
+      <div class="empty" v-if="!loading && !refreshError && items.length === 0">
         <h2 class="h2">Nothing here yet</h2>
         <p class="muted">No objects match that combination. The studio is small; try a wider filter.</p>
         <ResuxLink class="btn btn--line" to="/shop">Clear filters</ResuxLink>

@@ -96,37 +96,144 @@ await page.locator('.card__add').first().click();
 await page.waitForTimeout(500);
 ok((await txt('.cart-link__count')) === '1', 'home quick add updates header count', await txt('.cart-link__count'));
 
-// 2. client navigation to cart
-await page.click('a[href="/cart"]');
-await page.waitForTimeout(1200);
-ok(page.url().endsWith('/cart'), 'client navigation to cart', page.url());
-ok((await page.locator('.line').count()) === 1, 'cart shows one line', String(await page.locator('.line').count()));
-const subtotal = (await page.locator(".summary__row").first().textContent()) || "";
-ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal);
+// 2. client navigation to cart, with a failed initial price request first
+const abortCartPrice = (route) => route.abort()
+await page.route('**/api/cart/price', abortCartPrice)
+await page.click('a[href="/cart"]')
+await page.waitForTimeout(1200)
+ok(page.url().endsWith('/cart'), 'client navigation to cart', page.url())
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const storedAfterInitialPriceFailure = await page.evaluate(() => JSON.parse(window.localStorage.getItem('nun-cart-v1') || '[]'))
+ok(storedAfterInitialPriceFailure.length === 1 && storedAfterInitialPriceFailure[0].qty === 1, 'failed initial pricing leaves the saved cart intact', JSON.stringify(storedAfterInitialPriceFailure))
+ok(await page.locator('.summary__row--total').count() === 0, 'failed initial pricing shows no made-up total')
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.line') && document.querySelector('.summary__row--total strong'), null, { timeout: 8000 })
+ok((await page.locator('.line').count()) === 1, 'cart shows one line after pricing loads', String(await page.locator('.line').count()))
+const subtotal = (await page.locator(".summary__row").first().textContent()) || ""
+ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal)
+const initialTotal = await txt('.summary__row--total strong')
 
-// 3. qty stepper reprices on the server
-await page.locator('.line .qty button').last().click();
-await page.waitForTimeout(120);
-const instant = await txt('.summary__row--total strong');
-ok(/3,700/.test(instant), 'one click crosses free delivery: total reads 3,700 before the server answers', instant);
-await page.waitForTimeout(3400);
-const total = await txt('.summary__row--total strong');
-ok(/3,700/.test(total), 'server agrees after the round trip: 3,700, delivery free', total);
-const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || '';
-ok(/Free/.test(deliv), 'delivery row says Free at and above the threshold', deliv.replace(/\s+/g,' ').trim());
+// 3. quantity changes commit only after the server reprices them
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.line .qty button').last().click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedQty = await txt('.line .qty span')
+const failedQtyTotal = await txt('.summary__row--total strong')
+const failedQtyStorage = await page.evaluate(() => JSON.parse(window.localStorage.getItem('nun-cart-v1') || '[]')[0]?.qty)
+ok(failedQty === '1' && failedQtyTotal === initialTotal && failedQtyStorage === 1, 'failed quantity reprice leaves the prior quantity, total and storage unchanged', JSON.stringify({ failedQty, failedQtyTotal, initialTotal, failedQtyStorage }))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.line .qty span')?.textContent?.trim() === '2', null, { timeout: 8000 })
+const total = await txt('.summary__row--total strong')
+ok(/3,700/.test(total), 'one quantity change commits after repricing: total 3,700', total)
+const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || ''
+ok(/Free/.test(deliv), 'delivery row says Free at and above the threshold', deliv.replace(/\s+/g,' ').trim())
 
-// 4. promo code
-await page.fill('input[aria-label="Promo code"]', 'SLOW10');
-await page.click('.promo-row .btn');
-await page.waitForTimeout(2200);
-const totalAfter = await txt('.summary__row--total strong');
-ok(/3,330/.test(totalAfter), 'promo SLOW10 takes 10% off', totalAfter);
+// 4. promo validation and removal preserve the previous pricing on failure
+await page.fill('input[aria-label="Promo code"]', 'SLOW10')
+const abortPromo = (route) => route.abort()
+await page.route('**/api/promo', abortPromo)
+await page.click('.promo-row .btn')
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedPromo = { code: await page.locator('input[aria-label="Promo code"]').inputValue(), total: await txt('.summary__row--total strong'), discountRows: await page.locator('.summary__row', { hasText: 'SLOW10' }).count() }
+ok(failedPromo.code === 'SLOW10' && /3,700/.test(failedPromo.total) && failedPromo.discountRows === 0, 'failed promo validation keeps the previous total and shows no discount', JSON.stringify(failedPromo))
+await page.unroute('**/api/promo', abortPromo)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong')?.textContent?.includes('3,330'), null, { timeout: 8000 })
+const totalAfter = await txt('.summary__row--total strong')
+ok(/3,330/.test(totalAfter), 'promo SLOW10 takes 10% off after a successful reprice', totalAfter)
+
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.summary .line__remove').click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedDropPromo = { total: await txt('.summary__row--total strong'), discountRows: await page.locator('.summary__row', { hasText: 'Slow Morning' }).count(), storedPromo: await page.evaluate(() => window.localStorage.getItem('nun-promo-v1')) }
+ok(/3,330/.test(failedDropPromo.total) && failedDropPromo.discountRows === 1 && failedDropPromo.storedPromo === 'SLOW10', 'failed promo removal keeps the old promo, summary and storage', JSON.stringify(failedDropPromo))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong')?.textContent?.includes('3,700') && ![...document.querySelectorAll('.summary__row')].some(row => row.textContent?.includes('Slow Morning')), null, { timeout: 8000 })
+ok(/3,700/.test(await txt('.summary__row--total strong')), 'promo removal clears only after the new pricing succeeds')
+
+// Quantity/removal requests share the same staged path: a failed removal leaves the old line.
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.line .line__remove').click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedRemoval = { lines: await page.locator('.line').count(), qty: await txt('.line .qty span'), total: await txt('.summary__row--total strong') }
+ok(failedRemoval.lines === 1 && failedRemoval.qty === '2' && /3,700/.test(failedRemoval.total), 'failed removal preserves the previous cart line and total', JSON.stringify(failedRemoval))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.empty h2')?.textContent?.includes('Nothing in the cart yet'), null, { timeout: 8000 })
+await page.goto(base + '/', { waitUntil: 'networkidle' })
+await page.locator('.card__add').first().click()
+await page.waitForTimeout(500)
+await page.goto(base + '/cart', { waitUntil: 'networkidle' })
+await page.waitForFunction(() => document.querySelector('.line'), null, { timeout: 8000 })
+await page.fill('input[aria-label="Promo code"]', 'SLOW10')
+await page.click('.promo-row .btn')
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong') && document.querySelector('.summary button.line__remove')?.textContent?.includes('Remove code'), null, { timeout: 8000 })
+
 
 // 5. checkout flow
-await page.click('a[href="/checkout"]');
-await page.waitForTimeout(1200);
-ok(page.url().endsWith('/checkout'), 'reached checkout', page.url());
-await page.click('button[type="submit"].btn--ink');   // submit empty to see validation
+// 5. checkout fail-closed pricing and shipping fallbacks
+await page.route('**/api/cart/price', abortCartPrice)
+await page.goto(base + '/checkout', { waitUntil: 'networkidle' })
+await page.getByRole('button', { name: 'Retry pricing' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedInitialPrice = {
+  options: await page.locator('label.option').count(),
+  total: await txt('.summary__row--total strong'),
+  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
+}
+ok(failedInitialPrice.options === 0 && failedInitialPrice.total === '—' && failedInitialPrice.disabled, 'failed mount-time pricing shows no total or shipping and blocks order submission', JSON.stringify(failedInitialPrice))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry pricing' }).click()
+await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
+
+let quoteRequests = 0
+const stagedShippingFailures = (route) => {
+  quoteRequests += 1
+  if (quoteRequests === 1) return route.abort()
+  if (quoteRequests === 2) {
+    const city = route.request().postDataJSON().city
+    return route.fulfill({ json: { city, options: [
+      { id: 'standard', name: 'Standard courier', eta: '1–2 working days', price: 90 },
+      { id: 'express', name: 'Express, next working day', eta: 'Ordered before 14:00, arrives tomorrow', price: 180 },
+      { id: 'pickup', name: 'Collect from the studio', eta: 'Ready in 24 hours, Fustat', price: 0 }
+    ] } })
+  }
+  return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'test outage' }) })
+}
+const quoteMatcher = url => new URL(url).pathname === '/api/shipping/quote'
+await page.goto(base + '/cart', { waitUntil: 'networkidle' })
+await page.route(quoteMatcher, stagedShippingFailures)
+await page.goto(base + '/checkout', { waitUntil: 'networkidle' })
+await page.getByRole('button', { name: 'Retry quote' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedInitialQuote = {
+  options: await page.locator('label.option').count(),
+  delivery: ((await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent()) || '').replace(/\s+/g, ' ').trim(),
+  total: await txt('.summary__row--total strong'),
+  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
+}
+ok(failedInitialQuote.options === 0 && /Unavailable/.test(failedInitialQuote.delivery) && failedInitialQuote.total === '—' && failedInitialQuote.disabled, 'failed mount-time quote leaves no stale delivery or total and blocks order submission', JSON.stringify(failedInitialQuote))
+await page.getByRole('button', { name: 'Retry quote' }).click()
+await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
+const cityBeforeFailure = await page.locator('#city').inputValue()
+const nextCity = cityBeforeFailure === 'Cairo' ? 'Giza' : 'Cairo'
+await page.selectOption('#city', nextCity)
+await page.getByRole('button', { name: 'Retry quote' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedCityQuote = {
+  city: await page.locator('#city').inputValue(),
+  options: await page.locator('label.option').count(),
+  delivery: ((await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent()) || '').replace(/\s+/g, ' ').trim(),
+  total: await txt('.summary__row--total strong'),
+  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
+}
+ok(quoteRequests === 3 && failedCityQuote.city === nextCity && failedCityQuote.options === 0 && /Unavailable/.test(failedCityQuote.delivery) && failedCityQuote.total === '—' && failedCityQuote.disabled, 'failed city quote clears previous-city options and blocks stale total', JSON.stringify({ ...failedCityQuote, quoteRequests }))
+await page.unroute(quoteMatcher, stagedShippingFailures)
+await page.getByRole('button', { name: 'Retry quote' }).click()
+await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
+ok((await page.locator('#city').inputValue()) === nextCity, 'retry loads delivery options for the selected city')
+ok(page.url().endsWith('/checkout'), 'reached checkout', page.url())
+await page.click('.checkout form button[type="submit"].btn--ink');   // submit empty to see validation
 await page.waitForTimeout(700);
 ok((await page.locator('.field__error').count()) > 0, 'empty submit shows field errors');
 await page.fill('#name', 'Yasmine Hassan');
@@ -135,7 +242,7 @@ await page.fill('#phone', '+20 100 111 2233');
 await page.fill('#address', '12 Sharia 26 July, Zamalek, floor 2');
 await page.selectOption('#city', 'Giza');
 await page.waitForTimeout(600);
-await page.click('button[type="submit"].btn--ink');
+await page.click('.checkout form button[type="submit"].btn--ink');
 await page.waitForTimeout(1800);
 ok(/\/order\/NUN-/.test(page.url()), 'order placed and routed to the order page', page.url());
 const orderId = page.url().split('/order/')[1].split('?')[0];
@@ -161,10 +268,17 @@ ok((await page.locator('.order-card').count()) === 2, 'demo account shows two se
 await page.goto(base + '/shop', { waitUntil: 'networkidle' });
 const all = await page.locator('.card').count();
 ok(all === 10, 'shop lists all ten objects', String(all));
-await page.click('.chips .chip:has-text("Ceramics")');
-await page.waitForTimeout(2200);
-const ceramics = await page.locator('.card').count();
-ok(ceramics === 3, 'category filter narrows to ceramics', String(ceramics));
+const abortProductRefresh = (route) => route.abort()
+await page.route('**/api/products*', abortProductRefresh)
+await page.click('.chips .chip:has-text("Ceramics")')
+await page.getByRole('button', { name: 'Retry refresh' }).waitFor({ state: 'visible', timeout: 8000 })
+const staleShop = { heading: await txt('.shop-head h1'), cards: await page.locator('.card').count(), stale: await page.locator('.grid.is-stale').count() }
+ok(staleShop.heading === 'All objects' && staleShop.cards === 10 && staleShop.stale === 1, 'failed filter refresh keeps the previous labels and products marked stale', JSON.stringify(staleShop))
+await page.unroute('**/api/products*', abortProductRefresh)
+await page.getByRole('button', { name: 'Retry refresh' }).click()
+await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics' && document.querySelectorAll('.card').length === 3, null, { timeout: 10000 })
+const ceramics = await page.locator('.card').count()
+ok(ceramics === 3, 'category filter narrows to ceramics after results load', String(ceramics))
 await page.click('.sortmenu summary');
 await page.waitForTimeout(200);
 await page.click('.sortmenu a:has-text("Price, low to high")');

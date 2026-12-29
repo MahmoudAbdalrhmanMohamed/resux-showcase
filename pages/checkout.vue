@@ -23,10 +23,15 @@ function clear() {
 
 const pricing = ref<CartPricing | null>(null)
 const options = ref<ShippingOption[]>([])
-const shipping = ref("standard")
+const shipping = ref("")
+const pricingLoading = ref(false)
+const pricingError = ref("")
+const shippingLoading = ref(false)
+const shippingError = ref("")
 const submitting = ref(false)
 const errors = ref<Record<string, string>>({})
 const formError = ref("")
+let shippingRequestId = 0
 
 const form = reactive({
   name: "",
@@ -39,26 +44,86 @@ const form = reactive({
 
 const cities = ["Cairo", "Giza", "Alexandria", "New Cairo", "Sheikh Zayed", "Mansoura", "Port Said", "Luxor", "Aswan"]
 
-async function loadPricing() {
-  pricing.value = await $fetch<CartPricing>("/api/cart/price", {
-    method: "POST",
-    body: { items: payload.value, promo: promo.value }
-  })
+async function loadPricing(): Promise<boolean> {
+  if (pricingLoading.value) return false
+  pricingLoading.value = true
+  pricingError.value = ""
+  shippingError.value = ""
+  pricing.value = null
+  options.value = []
+  shipping.value = ""
+  try {
+    pricing.value = await $fetch<CartPricing>("/api/cart/price", {
+      method: "POST",
+      body: { items: payload.value, promo: promo.value }
+    })
+    return true
+  } catch {
+    pricing.value = null
+    options.value = []
+    shipping.value = ""
+    pricingError.value = "Could not load current prices. Retry before placing your order."
+    return false
+  } finally {
+    pricingLoading.value = false
+  }
 }
 
-async function loadShipping() {
-  const result = await $fetch<{ options: ShippingOption[] }>("/api/shipping/quote", {
-    method: "POST",
-    body: { city: form.city, subtotal: (pricing.value?.subtotal || 0) - (pricing.value?.discount || 0) }
-  })
-  options.value = result.options
-  let found = false
-  for (const entry of options.value) {
-    if (entry.id === shipping.value) found = true
+async function loadShipping(): Promise<boolean> {
+  if (!pricing.value) return false
+  const requestId = ++shippingRequestId
+  const city = form.city
+  const selectedBeforeRequest = shipping.value
+  const subtotal = pricing.value.subtotal - pricing.value.discount
+  options.value = []
+  shippingError.value = ""
+  shippingLoading.value = true
+  try {
+    const result = await $fetch<{ options: ShippingOption[] }>("/api/shipping/quote", {
+      method: "POST",
+      body: { city, subtotal }
+    })
+    if (requestId !== shippingRequestId || form.city !== city) return false
+    const nextOptions = result.options ?? []
+    if (nextOptions.length === 0) {
+      shipping.value = ""
+      shippingError.value = `No delivery options are available for ${city}. Retry the quote or choose another city.`
+      return false
+    }
+    options.value = nextOptions
+    shipping.value = nextOptions.some((entry) => entry.id === selectedBeforeRequest)
+      ? selectedBeforeRequest
+      : nextOptions[0].id
+    return true
+  } catch {
+    if (requestId === shippingRequestId && form.city === city) {
+      options.value = []
+      shipping.value = ""
+      shippingError.value = `Could not get delivery options for ${city}. Retry the quote.`
+    }
+    return false
+  } finally {
+    if (requestId === shippingRequestId) shippingLoading.value = false
   }
-  if (!found) {
-    shipping.value = options.value.length > 0 ? options.value[0].id : "standard"
-  }
+}
+
+async function loadCheckout() {
+  if (await loadPricing()) await loadShipping()
+}
+
+function retryPricing() {
+  if (pricingLoading.value || shippingLoading.value) return
+  void loadCheckout()
+}
+
+function retryShipping() {
+  if (shippingLoading.value) return
+  void loadShipping()
+}
+
+function handleCityChange(event: Event) {
+  form.city = (event.target as HTMLSelectElement).value
+  void loadShipping()
 }
 
 const ready = ref(false)
@@ -68,21 +133,28 @@ onMounted(async () => {
   items.value = readStoredCart()
   promo.value = readStoredPromo()
   ready.value = true
-  await loadPricing()
-  await loadShipping()
+  await loadCheckout()
 })
 
 const chosen = computed(() => options.value.find((option) => option.id === shipping.value) || null)
-const total = computed(
-  () => (pricing.value?.subtotal || 0) - (pricing.value?.discount || 0) + (chosen.value?.price || 0)
+const canPlaceOrder = computed(
+  () => Boolean(pricing.value && chosen.value && !pricingLoading.value && !shippingLoading.value)
 )
+const total = computed<number | null>(() => {
+  if (!pricing.value || !chosen.value) return null
+  return pricing.value.subtotal - pricing.value.discount + chosen.value.price
+})
 
 function pickShipping(id: string) {
-  shipping.value = id
+  if (options.value.some((option) => option.id === id)) shipping.value = id
 }
 
 async function placeOrder() {
   if (submitting.value) return
+  if (!canPlaceOrder.value || total.value === null) {
+    formError.value = "Current prices and delivery options must load before placing the order."
+    return
+  }
   submitting.value = true
   errors.value = {}
   formError.value = ""
@@ -151,6 +223,11 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
 
     <div class="checkout" v-else>
       <form @submit.prevent="placeOrder">
+        <p class="small muted" role="status" v-if="pricingLoading">Checking current prices...</p>
+        <div class="banner banner--error" role="alert" v-if="pricingError">
+          <span>{{ pricingError }}</span>
+          <button class="btn btn--line" type="button" @click="retryPricing" :disabled="pricingLoading || shippingLoading">Retry pricing</button>
+        </div>
         <section class="step" style="border-top: 0">
           <div class="step__head">
             <span class="step__num">01</span>
@@ -174,7 +251,7 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
             </div>
             <div class="field">
               <label for="city">City</label>
-              <select class="input" id="city" v-model="form.city" @change="loadShipping">
+              <select class="input" id="city" v-model="form.city" @change="handleCityChange" :disabled="!pricing || pricingLoading">
                 <option v-for="city in cities" :key="city" :value="city">{{ city }}</option>
               </select>
               <span class="field__error" v-if="errors.city">{{ errors.city }}</span>
@@ -221,13 +298,18 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
               />
             </label>
           </div>
+          <p class="small muted" role="status" v-if="shippingLoading">Checking delivery options for {{ form.city }}...</p>
+          <div class="banner banner--error" role="alert" v-if="shippingError">
+            <span>{{ shippingError }}</span>
+            <button class="btn btn--line" type="button" @click="retryShipping" :disabled="shippingLoading">Retry quote</button>
+          </div>
           <p class="form-note">Payment is collected on delivery. No card is stored anywhere.</p>
         </section>
 
         <div class="banner banner--error" v-if="formError">{{ formError }}</div>
 
-        <button class="btn btn--ink btn--block" type="submit" :disabled="submitting" style="margin-top: 22px">
-          {{ submitting ? "Placing the order..." : "Place order · " + formatPrice(total) }}
+        <button class="btn btn--ink btn--block" type="submit" :disabled="submitting || !canPlaceOrder" style="margin-top: 22px">
+          {{ submitting ? "Placing the order..." : total === null ? "Checking price and delivery..." : "Place order · " + formatPrice(total) }}
         </button>
         <p class="form-note" style="margin-top: 12px">
           By placing the order you agree to the fourteen-day return window on stock pieces.
@@ -236,15 +318,16 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
 
       <aside class="summary">
         <h2 class="h3">In this order</h2>
-        <div class="stack" style="--stack: 12px">
-          <div class="spread" v-for="line in pricing?.lines || []" :key="line.slug + line.finish">
+        <div class="stack" style="--stack: 12px" v-if="pricing">
+          <div class="spread" v-for="line in pricing.lines" :key="line.slug + line.finish">
             <span class="small">{{ line.name }} <span class="muted">× {{ line.qty }}</span></span>
             <span class="small tabular">{{ formatPrice(line.lineTotal) }}</span>
           </div>
         </div>
-        <div class="summary__row" style="border-top: 1px solid var(--line); padding-top: 12px">
+        <p class="small muted" v-else>Order lines appear after current prices load.</p>
+        <div class="summary__row" style="border-top: 1px solid var(--line); padding-top: 12px" v-if="pricing">
           <span>Subtotal</span>
-          <span>{{ formatPrice(pricing?.subtotal || 0) }}</span>
+          <span>{{ formatPrice(pricing.subtotal) }}</span>
         </div>
         <div class="summary__row" v-if="pricing && pricing.discount > 0">
           <span>{{ pricing.promo?.label }}</span>
@@ -252,11 +335,11 @@ useSeoMeta({ title: "Checkout — NŪN", description: "Two steps and the studio 
         </div>
         <div class="summary__row">
           <span>Delivery</span>
-          <span>{{ (chosen?.price || 0) === 0 ? "Free" : formatPrice(chosen?.price || 0) }}</span>
+          <span>{{ chosen ? (chosen.price === 0 ? "Free" : formatPrice(chosen.price)) : shippingLoading ? "Checking..." : "Unavailable" }}</span>
         </div>
         <div class="summary__row summary__row--total">
           <span>Total</span>
-          <strong>{{ formatPrice(total) }}</strong>
+          <strong>{{ total === null ? "—" : formatPrice(total) }}</strong>
         </div>
         <ResuxLink to="/cart" class="link-quiet small">Edit the cart</ResuxLink>
       </aside>
