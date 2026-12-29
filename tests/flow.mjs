@@ -1,5 +1,12 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { assertNoWarmArgument, isWarmImagesEntrypoint, normalizeBase } from '../scripts/warm-images.mjs';
+import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
+import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
+import { buildShopHref } from '../utils/shopFilters.mjs';
 
 // Base URL and browser are configuration, not constants: the suite runs the same way
 // on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.
@@ -41,14 +48,92 @@ let xpasses = 0;
 // reported separately so a real regression cannot hide behind it. A known check that
 // starts passing is an XPASS and fails the run: the defect is fixed, so the flag now
 // hides the check, and the red is the instruction to remove it.
+const safeLogText = (value) => String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, char =>
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`
+);
 const ok = (cond, label, extra='', known=false) => {
-  if (cond && known) { xpasses++; console.log('XPASS ' + label + '  remove its known flag: it passes now'); return; }
-  if (cond) { console.log('ok    ' + label); return; }
-  if (known) { knownFails++; console.log('known ' + label + '  ' + extra); return; }
+  const safeLabel = safeLogText(label);
+  const safeExtra = safeLogText(extra);
+  if (cond && known) { xpasses++; console.log('XPASS ' + safeLabel + '  remove its known flag: it passes now'); return; }
+  if (cond) { console.log('ok    ' + safeLabel); return; }
+  if (known) { knownFails++; console.log('known ' + safeLabel + '  ' + safeExtra); return; }
   fails++;
-  console.log('FAIL  ' + label + '  ' + extra);
+  console.log('FAIL  ' + safeLabel + '  ' + safeExtra);
 };
 const txt = async s => ((await page.textContent(s).catch(()=>null)) ?? '').replace(/\s+/g,' ').trim();
+
+const logControlSample = safeLogText('first\r\nsecond\u001b[31m');
+ok(
+  logControlSample === 'first\\u000d\\u000asecond\\u001b[31m',
+  'test failure details escape line and terminal controls',
+  logControlSample
+);
+
+if (process.platform !== 'win32') {
+  const tempDir = mkdtempSync(join(tmpdir(), 'resux-warm-images-'));
+  try {
+    const warmImagesPath = resolve('scripts/warm-images.mjs');
+    const warmImagesLink = join(tempDir, 'warm-images-link.mjs');
+    symlinkSync(warmImagesPath, warmImagesLink);
+    ok(
+      isWarmImagesEntrypoint(pathToFileURL(warmImagesPath).href, warmImagesLink),
+      'warm-image entry guard recognizes a symlink to the script'
+    )
+    ok(
+      !isWarmImagesEntrypoint(pathToFileURL(warmImagesPath).href, join(tempDir, 'not-a-file.mjs')),
+      'warm-image entry guard ignores a missing invocation path'
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+const plainHttpBase = new URL('https://nun-studio.vercel.app');
+plainHttpBase.protocol = 'http:';
+const warmBaseCases = [
+  { label: 'default origin', input: undefined, expected: 'https://nun-studio.vercel.app' },
+  {
+    label: 'NUN Vercel deployment origin',
+    input: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app/',
+    expected: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app'
+  },
+  { label: 'plain HTTP origin', input: plainHttpBase.origin, expected: null },
+  { label: 'loopback host', input: 'http://127.0.0.1', expected: null },
+  { label: 'metadata host', input: 'http://169.254.169.254', expected: null },
+  { label: 'unrelated host', input: 'https://example.org', expected: null },
+  { label: 'credential-host confusion', input: 'https://nun-studio.vercel.app@127.0.0.1', expected: null },
+  { label: 'path suffix', input: 'https://nun-studio.vercel.app/private', expected: null },
+  { label: 'query suffix', input: 'https://nun-studio.vercel.app/?url=127.0.0.1', expected: null }
+];
+for (const testCase of warmBaseCases) {
+  let actual;
+  let accepted = true;
+  try {
+    actual = normalizeBase(testCase.input);
+  } catch {
+    accepted = false;
+  }
+  const passed = testCase.expected === null ? !accepted : accepted && actual === testCase.expected;
+  ok(passed, 'warm-image base: ' + testCase.label, testCase.expected === null ? (accepted ? actual : 'rejected') : actual);
+}
+
+// A target named on the command line must not be silently dropped: the run would warm
+// production while looking like it warmed that target, so the script refuses it instead.
+let argumentRefused = false;
+try {
+  assertNoWarmArgument(['node', 'scripts/warm-images.mjs', 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app'])
+} catch {
+  argumentRefused = true
+}
+ok(argumentRefused, 'warm-image run refuses a target argument instead of ignoring it');
+let plainRunAllowed = true;
+try {
+  assertNoWarmArgument(['node', 'scripts/warm-images.mjs'])
+} catch {
+  plainRunAllowed = false
+}
+ok(plainRunAllowed, 'warm-image run with no argument warms production');
+
 
 // 1. quick add from home
 await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -56,37 +141,126 @@ await page.locator('.card__add').first().click();
 await page.waitForTimeout(500);
 ok((await txt('.cart-link__count')) === '1', 'home quick add updates header count', await txt('.cart-link__count'));
 
-// 2. client navigation to cart
-await page.click('a[href="/cart"]');
-await page.waitForTimeout(1200);
-ok(page.url().endsWith('/cart'), 'client navigation to cart', page.url());
-ok((await page.locator('.line').count()) === 1, 'cart shows one line', String(await page.locator('.line').count()));
-const subtotal = (await page.locator(".summary__row").first().textContent()) || "";
-ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal);
+// 2. client navigation to cart, with a failed initial price request first
+const abortCartPrice = (route) => route.abort()
+await page.route('**/api/cart/price', abortCartPrice)
+await page.click('a[href="/cart"]')
+await page.waitForTimeout(1200)
+ok(page.url().endsWith('/cart'), 'client navigation to cart', page.url())
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const storedAfterInitialPriceFailure = await page.evaluate(() => JSON.parse(window.localStorage.getItem('nun-cart-v1') || '[]'))
+ok(storedAfterInitialPriceFailure.length === 1 && storedAfterInitialPriceFailure[0].qty === 1, 'failed initial pricing leaves the saved cart intact', JSON.stringify(storedAfterInitialPriceFailure))
+ok(await page.locator('.summary__row--total').count() === 0, 'failed initial pricing shows no made-up total')
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.line') && document.querySelector('.summary__row--total strong'), null, { timeout: 8000 })
+ok((await page.locator('.line').count()) === 1, 'cart shows one line after pricing loads', String(await page.locator('.line').count()))
+const subtotal = (await page.locator(".summary__row").first().textContent()) || ""
+ok(/1,850/.test(subtotal), 'subtotal is the vase price', subtotal)
+const initialTotal = await txt('.summary__row--total strong')
 
-// 3. qty stepper reprices on the server
-await page.locator('.line .qty button').last().click();
-await page.waitForTimeout(120);
-const instant = await txt('.summary__row--total strong');
-ok(/3,700/.test(instant), 'one click crosses free delivery: total reads 3,700 before the server answers', instant);
-await page.waitForTimeout(3400);
-const total = await txt('.summary__row--total strong');
-ok(/3,700/.test(total), 'server agrees after the round trip: 3,700, delivery free', total);
-const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || '';
-ok(/Free/.test(deliv), 'delivery row says Free at and above the threshold', deliv.replace(/\s+/g,' ').trim());
+// 3. quantity changes commit only after the server reprices them
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.line .qty button').last().click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedQty = await txt('.line .qty span')
+const failedQtyTotal = await txt('.summary__row--total strong')
+const failedQtyStorage = await page.evaluate(() => JSON.parse(window.localStorage.getItem('nun-cart-v1') || '[]')[0]?.qty)
+ok(failedQty === '1' && failedQtyTotal === initialTotal && failedQtyStorage === 1, 'failed quantity reprice leaves the prior quantity, total and storage unchanged', JSON.stringify({ failedQty, failedQtyTotal, initialTotal, failedQtyStorage }))
+ok(await page.locator('a[href="/checkout"]').count() === 0, 'failed quantity update keeps checkout unavailable')
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.line .qty span')?.textContent?.trim() === '2', null, { timeout: 8000 })
+ok(await page.locator('a[href="/checkout"]').count() === 1, 'successful quantity retry makes checkout available')
+const total = await txt('.summary__row--total strong')
+ok(/3,700/.test(total), 'one quantity change commits after repricing: total 3,700', total)
+const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || ''
+ok(/Free/.test(deliv), 'delivery row says Free at and above the threshold', deliv.replace(/\s+/g,' ').trim())
 
-// 4. promo code
-await page.fill('input[aria-label="Promo code"]', 'SLOW10');
-await page.click('.promo-row .btn');
-await page.waitForTimeout(2200);
-const totalAfter = await txt('.summary__row--total strong');
-ok(/3,330/.test(totalAfter), 'promo SLOW10 takes 10% off', totalAfter);
+// 4. promo validation and removal preserve the previous pricing on failure
+await page.fill('input[aria-label="Promo code"]', 'SLOW10')
+const abortPromo = (route) => route.abort()
+await page.route('**/api/promo', abortPromo)
+await page.click('.promo-row .btn')
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedPromo = { code: await page.locator('input[aria-label="Promo code"]').inputValue(), total: await txt('.summary__row--total strong'), discountRows: await page.locator('.summary__row', { hasText: 'SLOW10' }).count() }
+ok(failedPromo.code === 'SLOW10' && /3,700/.test(failedPromo.total) && failedPromo.discountRows === 0, 'failed promo validation keeps the previous total and shows no discount', JSON.stringify(failedPromo))
+ok(await page.locator('a[href="/checkout"]').count() === 0, 'failed promo update keeps checkout unavailable')
+await page.unroute('**/api/promo', abortPromo)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong')?.textContent?.includes('3,330'), null, { timeout: 8000 })
+ok(await page.locator('a[href="/checkout"]').count() === 1, 'successful promo retry makes checkout available')
+const totalAfter = await txt('.summary__row--total strong')
+ok(/3,330/.test(totalAfter), 'promo SLOW10 takes 10% off after a successful reprice', totalAfter)
+
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.summary .line__remove').click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedDropPromo = { total: await txt('.summary__row--total strong'), discountRows: await page.locator('.summary__row', { hasText: 'Slow Morning' }).count(), storedPromo: await page.evaluate(() => window.localStorage.getItem('nun-promo-v1')) }
+ok(/3,330/.test(failedDropPromo.total) && failedDropPromo.discountRows === 1 && failedDropPromo.storedPromo === 'SLOW10', 'failed promo removal keeps the old promo, summary and storage', JSON.stringify(failedDropPromo))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong')?.textContent?.includes('3,700') && ![...document.querySelectorAll('.summary__row')].some(row => row.textContent?.includes('Slow Morning')), null, { timeout: 8000 })
+ok(/3,700/.test(await txt('.summary__row--total strong')), 'promo removal clears only after the new pricing succeeds')
+
+// Quantity/removal requests share the same staged path: a failed removal leaves the old line.
+await page.route('**/api/cart/price', abortCartPrice)
+await page.locator('.line .line__remove').click()
+await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedRemoval = { lines: await page.locator('.line').count(), qty: await txt('.line .qty span'), total: await txt('.summary__row--total strong') }
+ok(failedRemoval.lines === 1 && failedRemoval.qty === '2' && /3,700/.test(failedRemoval.total), 'failed removal preserves the previous cart line and total', JSON.stringify(failedRemoval))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry price update' }).click()
+await page.waitForFunction(() => document.querySelector('.empty h2')?.textContent?.includes('Nothing in the cart yet'), null, { timeout: 8000 })
+await page.goto(base + '/', { waitUntil: 'networkidle' })
+await page.locator('.card__add').first().click()
+await page.waitForTimeout(500)
+await page.goto(base + '/cart', { waitUntil: 'networkidle' })
+await page.waitForFunction(() => document.querySelector('.line'), null, { timeout: 8000 })
+await page.fill('input[aria-label="Promo code"]', 'SLOW10')
+await page.click('.promo-row .btn')
+await page.waitForFunction(() => document.querySelector('.summary__row--total strong') && document.querySelector('.summary button.line__remove')?.textContent?.includes('Remove code'), null, { timeout: 8000 })
+
 
 // 5. checkout flow
-await page.click('a[href="/checkout"]');
-await page.waitForTimeout(1200);
-ok(page.url().endsWith('/checkout'), 'reached checkout', page.url());
-await page.click('button[type="submit"].btn--ink');   // submit empty to see validation
+// 5. checkout fail-closed pricing and shipping fallbacks
+await page.route('**/api/cart/price', abortCartPrice)
+await page.goto(base + '/checkout', { waitUntil: 'networkidle' })
+await page.getByRole('button', { name: 'Retry pricing' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedInitialPrice = {
+  options: await page.locator('label.option').count(),
+  total: await txt('.summary__row--total strong'),
+  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
+}
+ok(failedInitialPrice.options === 0 && failedInitialPrice.total === '—' && failedInitialPrice.disabled, 'failed mount-time pricing shows no total or shipping and blocks order submission', JSON.stringify(failedInitialPrice))
+await page.unroute('**/api/cart/price', abortCartPrice)
+await page.getByRole('button', { name: 'Retry pricing' }).click()
+await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
+
+const abortShippingQuote = (route) => route.abort()
+await page.goto(base + '/cart', { waitUntil: 'networkidle' })
+await page.route('**/api/shipping/quote', abortShippingQuote)
+await page.goto(base + '/checkout', { waitUntil: 'networkidle' })
+await page.getByRole('button', { name: 'Retry quote' }).waitFor({ state: 'visible', timeout: 8000 })
+const failedInitialQuote = {
+  options: await page.locator('label.option').count(),
+  delivery: ((await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent()) || '').replace(/\s+/g, ' ').trim(),
+  total: await txt('.summary__row--total strong'),
+  disabled: await page.locator('.checkout form button[type="submit"].btn--ink').isDisabled()
+}
+ok(failedInitialQuote.options === 0 && /Unavailable/.test(failedInitialQuote.delivery) && failedInitialQuote.total === '—' && failedInitialQuote.disabled, 'failed mount-time quote leaves no stale delivery or total and blocks order submission', JSON.stringify(failedInitialQuote))
+await page.unroute('**/api/shipping/quote', abortShippingQuote)
+await page.getByRole('button', { name: 'Retry quote' }).click()
+await page.waitForFunction(() => document.querySelectorAll('label.option').length > 0 && document.querySelector('.checkout form button[type="submit"].btn--ink')?.disabled === false, null, { timeout: 10000 })
+
+const oldShippingState = { options: [{ id: 'standard' }], shipping: 'standard', shippingError: '' }
+const appliedFailure = applyFailedShippingQuote(oldShippingState, 4, 4, 'Giza', 'Giza')
+ok(appliedFailure && oldShippingState.options.length === 0 && oldShippingState.shipping === '' && /Giza/.test(oldShippingState.shippingError), 'failed city quote clears the prior option and selection in the shared handler', JSON.stringify(oldShippingState))
+const staleShippingState = { options: [{ id: 'standard' }], shipping: 'standard', shippingError: '' }
+const staleFailureApplied = applyFailedShippingQuote(staleShippingState, 3, 4, 'Cairo', 'Giza')
+ok(!staleFailureApplied && staleShippingState.options.length === 1 && staleShippingState.shipping === 'standard' && staleShippingState.shippingError === '', 'outdated city quote failure does not replace the current city state')
+ok(page.url().endsWith('/checkout'), 'reached checkout', page.url())
+await page.click('.checkout form button[type="submit"].btn--ink');   // submit empty to see validation
 await page.waitForTimeout(700);
 ok((await page.locator('.field__error').count()) > 0, 'empty submit shows field errors');
 await page.fill('#name', 'Yasmine Hassan');
@@ -95,7 +269,7 @@ await page.fill('#phone', '+20 100 111 2233');
 await page.fill('#address', '12 Sharia 26 July, Zamalek, floor 2');
 await page.selectOption('#city', 'Giza');
 await page.waitForTimeout(600);
-await page.click('button[type="submit"].btn--ink');
+await page.click('.checkout form button[type="submit"].btn--ink');
 await page.waitForTimeout(1800);
 ok(/\/order\/NUN-/.test(page.url()), 'order placed and routed to the order page', page.url());
 const orderId = page.url().split('/order/')[1].split('?')[0];
@@ -121,10 +295,58 @@ ok((await page.locator('.order-card').count()) === 2, 'demo account shows two se
 await page.goto(base + '/shop', { waitUntil: 'networkidle' });
 const all = await page.locator('.card').count();
 ok(all === 10, 'shop lists all ten objects', String(all));
-await page.click('.chips .chip:has-text("Ceramics")');
-await page.waitForTimeout(2200);
-const ceramics = await page.locator('.card').count();
-ok(ceramics === 3, 'category filter narrows to ceramics', String(ceramics));
+const shopFailureState = { filters: { category: 'all' }, items: Array.from({ length: 10 }, (_, index) => index), stale: true, error: '', pendingFilters: { category: 'ceramics' } }
+const previousShopItems = shopFailureState.items
+const shopFailureApplied = applyShopRefreshFailure(shopFailureState, 7, 7)
+ok(shopFailureApplied && shopFailureState.filters.category === 'all' && shopFailureState.items === previousShopItems && shopFailureState.items.length === 10 && shopFailureState.stale && /previous results/.test(shopFailureState.error), 'failed shop refresh keeps prior labels and products marked stale', JSON.stringify({ ...shopFailureState, items: shopFailureState.items.length }))
+const staleShopFailureState = { items: [1, 2, 3], error: '' }
+const staleShopFailureApplied = applyShopRefreshFailure(staleShopFailureState, 6, 7)
+ok(!staleShopFailureApplied && staleShopFailureState.items.length === 3 && staleShopFailureState.error === '', 'outdated shop failure does not replace the current result')
+// The link builder is the part that decides what a second click keeps, so it is checked
+// directly: committed filters must not win over a request that is still in flight.
+const committedShopFilters = { category: 'all', collection: 'all', sort: 'curated', max: 0, search: '' }
+const pendingShopFilters = { category: 'ceramics', collection: 'all', sort: 'curated', max: 0, search: '' }
+const pendingSortLink = buildShopHref(pendingShopFilters, { sort: 'price-asc' })
+ok(pendingSortLink.includes('category=ceramics') && pendingSortLink.includes('sort=price-asc'), 'a pending category survives a second control change', pendingSortLink)
+ok(buildShopHref(pendingShopFilters, {}) === '/shop?category=ceramics', 'a pending category still builds its own link', buildShopHref(pendingShopFilters, {}))
+const committedSortLink = buildShopHref(committedShopFilters, { sort: 'price-asc' })
+ok(!committedSortLink.includes('category=') && committedSortLink.includes('sort=price-asc'), 'with nothing pending the committed filters are used', committedSortLink)
+
+let releasePendingCeramics
+const pendingCeramics = new Promise(resolve => { releasePendingCeramics = resolve })
+let heldCeramicsRequest = false
+await page.route('**/api/products**', async route => {
+  const url = new URL(route.request().url())
+  if (!heldCeramicsRequest && url.searchParams.get('category') === 'ceramics' && url.searchParams.get('sort') === 'curated') {
+    heldCeramicsRequest = true
+    await pendingCeramics
+  }
+  await route.continue()
+})
+const categoryRequest = page.waitForRequest(request => {
+  const url = new URL(request.url())
+  return url.pathname === '/api/products' && url.searchParams.get('category') === 'ceramics' && url.searchParams.get('sort') === 'curated'
+}).then(() => 'in place').catch(() => 'in place')
+// A cold page can handle the click as a plain link, which renders the filtered page on the
+// server instead of refetching in place. Both are correct for this control, so the test
+// takes whichever happened rather than hanging on the one it expected.
+await page.click('.chips .chip:has-text("Ceramics")')
+const shopClickPath = await Promise.race([
+  categoryRequest,
+  page.waitForFunction(() => new URLSearchParams(location.search).get('category') === 'ceramics', null, { timeout: 20000 }).then(() => 'by navigation')
+])
+if (shopClickPath === 'by navigation') {
+  // The URL changes before the new document is ready; wait for the filtered page itself.
+  await page.waitForLoadState('load').catch(() => {})
+  await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics', null, { timeout: 20000 })
+}
+const pendingSortHref = await page.locator('.sortmenu a:has-text("Price, low to high")').getAttribute('href')
+ok(pendingSortHref?.includes('category=ceramics'), 'sort link keeps the selected category (' + shopClickPath + ')', pendingSortHref || '')
+releasePendingCeramics()
+await page.unroute('**/api/products**')
+await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics' && document.querySelectorAll('.card').length === 3, null, { timeout: 10000 })
+const ceramics = await page.locator('.card').count()
+ok(ceramics === 3, 'category filter narrows to ceramics after results load', String(ceramics))
 await page.click('.sortmenu summary');
 await page.waitForTimeout(200);
 await page.click('.sortmenu a:has-text("Price, low to high")');

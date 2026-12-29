@@ -12,20 +12,52 @@ import { imageSrc, images } from "~/shared/images"
 
 const items = useGlobalState<CartItem[]>("cart", () => [])
 const promo = useGlobalState<string>("cart-promo", () => "")
-const payload = computed(() => cartPayload(items.value))
 const pricing = ref<CartPricing | null>(null)
 const busy = ref(false)
+const cartError = ref("")
 const promoInput = ref(promo.value)
 const promoMessage = ref("")
-let timer: ReturnType<typeof setTimeout> | null = null
+let retryAction: (() => Promise<void>) | null = null
 
-async function price() {
+function requestPrice(nextItems: CartItem[], nextPromo: string): Promise<CartPricing> {
+  return $fetch<CartPricing>("/api/cart/price", {
+    method: "POST",
+    body: { items: cartPayload(nextItems), promo: nextPromo }
+  })
+}
+
+async function loadCurrentPrice() {
+  if (busy.value) return
   busy.value = true
+  cartError.value = ""
   try {
-    pricing.value = await $fetch<CartPricing>("/api/cart/price", {
-      method: "POST",
-      body: { items: payload.value, promo: promo.value }
-    })
+    pricing.value = await requestPrice(items.value, promo.value)
+    retryAction = null
+  } catch {
+    cartError.value = "Could not load current prices. Your cart is unchanged."
+    retryAction = () => loadCurrentPrice()
+  } finally {
+    busy.value = false
+  }
+}
+
+async function updateCart(nextItems: CartItem[], nextPromo: string, nextPromoInput: string, nextPromoMessage: string) {
+  if (busy.value) return
+  busy.value = true
+  cartError.value = ""
+  try {
+    const nextPricing = await requestPrice(nextItems, nextPromo)
+    items.value = nextItems
+    promo.value = nextPromo
+    promoInput.value = nextPromoInput
+    promoMessage.value = nextPromoMessage
+    pricing.value = nextPricing
+    retryAction = null
+  } catch {
+    cartError.value = pricing.value
+      ? "Could not update prices. Your previous cart and summary are unchanged."
+      : "Could not load prices. Your cart is unchanged."
+    retryAction = () => updateCart(nextItems, nextPromo, nextPromoInput, nextPromoMessage)
   } finally {
     busy.value = false
   }
@@ -39,7 +71,7 @@ onMounted(async () => {
   promo.value = readStoredPromo()
   promoInput.value = promo.value
   ready.value = true
-  await price()
+  await loadCurrentPrice()
 })
 
 watch(items, (next) => {
@@ -50,9 +82,9 @@ watch(promo, (next) => {
   if (ready.value) writeStoredPromo(next)
 })
 
-function schedule() {
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(price, 180)
+function schedule(nextItems: CartItem[]) {
+  if (busy.value) return
+  void updateCart(nextItems, promo.value, promoInput.value, promoMessage.value)
 }
 
 function qtyOf(slug: string, finish: string): number {
@@ -98,37 +130,52 @@ const localGap = computed(() => {
 const localTotal = computed(() => localAfterDiscount.value + localDelivery.value)
 
 function changeQty(slug: string, finish: string, qty: number) {
-  items.value = setItemQty(items.value, slug, finish, qty)
-  schedule()
+  if (busy.value) return
+  schedule(setItemQty(items.value, slug, finish, qty))
 }
 
 function drop(slug: string, finish: string) {
-  items.value = removeItem(items.value, slug, finish)
-  schedule()
+  if (busy.value) return
+  schedule(removeItem(items.value, slug, finish))
+}
+
+async function applyPromoCode(code: string) {
+  if (busy.value) return
+  busy.value = true
+  cartError.value = ""
+  try {
+    const result = await $fetch<{ valid: boolean, message: string }>("/api/promo", {
+      method: "POST",
+      body: { code, subtotal: pricing.value?.subtotal ?? 0 }
+    })
+    const nextPromo = result.valid ? code.toUpperCase() : ""
+    const nextPricing = await requestPrice(items.value, nextPromo)
+    promo.value = nextPromo
+    promoMessage.value = result.message
+    pricing.value = nextPricing
+    retryAction = null
+  } catch {
+    cartError.value = "Could not check or apply that code. Your previous cart and summary are unchanged."
+    retryAction = () => applyPromoCode(code)
+  } finally {
+    busy.value = false
+  }
 }
 
 async function applyPromo() {
   const code = promoInput.value.trim()
-  if (!code) return
-  const result = await $fetch<{ valid: boolean, message: string }>("/api/promo", {
-    method: "POST",
-    body: { code, subtotal: pricing.value?.subtotal ?? 0 }
-  })
-  promoMessage.value = result.message
-  if (result.valid) {
-    promo.value = code.toUpperCase()
-    await price()
-  } else {
-    promo.value = ""
-    await price()
-  }
+  if (!code || busy.value) return
+  await applyPromoCode(code)
 }
 
 function dropPromo() {
-  promo.value = ""
-  promoInput.value = ""
-  promoMessage.value = ""
-  price()
+  if (busy.value) return
+  void updateCart(items.value, "", "", "")
+}
+
+function retryCartUpdate() {
+  if (busy.value || !retryAction) return
+  void retryAction()
 }
 
 useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen." })
@@ -170,7 +217,14 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
       <ResuxLink to="/shop" class="btn btn--ink">Shop all objects</ResuxLink>
     </div>
 
-    <div class="cart" v-else>
+    <div class="cart" v-else :aria-busy="busy">
+      <p class="small muted" role="status" v-if="busy">Updating prices before changing your cart...</p>
+      <div class="banner banner--error" role="alert" v-if="cartError">
+        <span>{{ cartError }}</span>
+        <button class="btn btn--line" type="button" @click="retryCartUpdate" :disabled="busy">Retry price update</button>
+      </div>
+      <p class="small muted" role="status" v-if="!busy && !pricing && !cartError">Current prices are unavailable until the server can calculate your cart.</p>
+
       <div :class="{ 'is-loading': busy }">
         <article class="line" v-for="line in localLines" :key="line.slug + line.finish">
           <div class="line__img" :style="{ backgroundColor: images[line.image].tone }">
@@ -189,9 +243,10 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
                 :key="line.slug + line.finish"
                 :qty="qtyOf(line.slug, line.finish)"
                 :label="'Quantity of ' + line.name"
+                :disabled="busy"
                 @change="changeQty(line.slug, line.finish, $event)"
               />
-              <button class="line__remove" type="button" @click="drop(line.slug, line.finish)">Remove</button>
+              <button class="line__remove" type="button" @click="drop(line.slug, line.finish)" :disabled="busy">Remove</button>
             </div>
           </div>
         </article>
@@ -204,7 +259,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
       <aside class="summary">
         <h2 class="h3">Summary</h2>
 
-        <div class="summary__row">
+        <div class="summary__row" v-if="pricing">
           <span>Subtotal ({{ localCount }} {{ plural(localCount, "object", "objects") }})</span>
           <span>{{ formatPrice(localSubtotal) }}</span>
         </div>
@@ -214,34 +269,37 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
           <span>− {{ formatPrice(pricing.discount) }}</span>
         </div>
 
-        <div class="summary__row">
+        <div class="summary__row" v-if="pricing">
           <span>Delivery</span>
           <span>{{ localDelivery === 0 ? "Free" : formatPrice(localDelivery) }}</span>
         </div>
 
-        <div class="summary__row" v-if="localGap > 0">
+        <div class="summary__row" v-if="pricing && localGap > 0">
           <span class="small muted">Add {{ formatPrice(localGap) }} for free delivery</span>
         </div>
 
-        <div class="summary__row summary__row--total">
+        <div class="summary__row summary__row--total" v-if="pricing">
           <span>Total</span>
           <strong>{{ formatPrice(localTotal) }}</strong>
         </div>
 
-        <form class="promo-row" @submit.prevent="applyPromo" v-if="!pricing?.promo">
+        <form class="promo-row" @submit.prevent="applyPromo" v-if="pricing && !pricing.promo">
           <input
             class="input input--mono"
             type="text"
             v-model="promoInput"
             placeholder="Promo code"
             aria-label="Promo code"
+            :disabled="busy"
           />
-          <button class="btn btn--line" type="submit">Apply</button>
+          <button class="btn btn--line" type="submit" :disabled="busy">Apply</button>
         </form>
-        <button class="line__remove" type="button" v-else @click="dropPromo">Remove code</button>
-        <p class="small muted" v-if="promoMessage">{{ promoMessage }}</p>
+        <button class="line__remove" type="button" v-if="pricing && pricing.promo" @click="dropPromo" :disabled="busy">Remove code</button>
+        <p class="small muted" v-if="pricing && promoMessage">{{ promoMessage }}</p>
+        <p class="form-note" v-if="!pricing">Order totals will appear after current prices load.</p>
 
-        <ResuxLink to="/checkout" class="btn btn--ink btn--block">Checkout</ResuxLink>
+        <ResuxLink v-if="pricing && !busy && !cartError" to="/checkout" class="btn btn--ink btn--block">Checkout</ResuxLink>
+        <p class="form-note" role="status" v-else>Finish the price update before checkout.</p>
         <ResuxLink to="/shop" class="link-quiet small" style="justify-self: center">Keep looking</ResuxLink>
       </aside>
     </div>
