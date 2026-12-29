@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { normalizeBase } from '../scripts/warm-images.mjs';
 
 // Base URL and browser are configuration, not constants: the suite runs the same way
 // on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.
@@ -41,14 +42,53 @@ let xpasses = 0;
 // reported separately so a real regression cannot hide behind it. A known check that
 // starts passing is an XPASS and fails the run: the defect is fixed, so the flag now
 // hides the check, and the red is the instruction to remove it.
+const safeLogText = (value) => String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, char =>
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`
+);
 const ok = (cond, label, extra='', known=false) => {
-  if (cond && known) { xpasses++; console.log('XPASS ' + label + '  remove its known flag: it passes now'); return; }
-  if (cond) { console.log('ok    ' + label); return; }
-  if (known) { knownFails++; console.log('known ' + label + '  ' + extra); return; }
+  const safeLabel = safeLogText(label);
+  const safeExtra = safeLogText(extra);
+  if (cond && known) { xpasses++; console.log('XPASS ' + safeLabel + '  remove its known flag: it passes now'); return; }
+  if (cond) { console.log('ok    ' + safeLabel); return; }
+  if (known) { knownFails++; console.log('known ' + safeLabel + '  ' + safeExtra); return; }
   fails++;
-  console.log('FAIL  ' + label + '  ' + extra);
+  console.log('FAIL  ' + safeLabel + '  ' + safeExtra);
 };
 const txt = async s => ((await page.textContent(s).catch(()=>null)) ?? '').replace(/\s+/g,' ').trim();
+
+const logControlSample = safeLogText('first\r\nsecond\u001b[31m');
+ok(
+  logControlSample === 'first\\u000d\\u000asecond\\u001b[31m',
+  'test failure details escape line and terminal controls',
+  logControlSample
+);
+
+const warmBaseCases = [
+  { label: 'default origin', input: undefined, expected: 'https://nun-studio.vercel.app' },
+  {
+    label: 'NUN Vercel deployment origin',
+    input: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app/',
+    expected: 'https://nun-studio-git-main-deloyvercel-2719s-projects.vercel.app'
+  },
+  { label: 'plain HTTP origin', input: 'http://nun-studio.vercel.app', expected: null },
+  { label: 'loopback host', input: 'http://127.0.0.1', expected: null },
+  { label: 'metadata host', input: 'http://169.254.169.254', expected: null },
+  { label: 'unrelated host', input: 'https://example.org', expected: null },
+  { label: 'credential-host confusion', input: 'https://nun-studio.vercel.app@127.0.0.1', expected: null },
+  { label: 'path suffix', input: 'https://nun-studio.vercel.app/private', expected: null },
+  { label: 'query suffix', input: 'https://nun-studio.vercel.app/?url=127.0.0.1', expected: null }
+];
+for (const testCase of warmBaseCases) {
+  let actual;
+  let accepted = true;
+  try {
+    actual = normalizeBase(testCase.input);
+  } catch {
+    accepted = false;
+  }
+  const passed = testCase.expected === null ? !accepted : accepted && actual === testCase.expected;
+  ok(passed, 'warm-image base: ' + testCase.label, testCase.expected === null ? (accepted ? actual : 'rejected') : actual);
+}
 
 // 1. quick add from home
 await page.goto(base + '/', { waitUntil: 'networkidle' });
