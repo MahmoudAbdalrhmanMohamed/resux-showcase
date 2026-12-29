@@ -31,7 +31,12 @@ export function normalizeBase(input = DEFAULT_BASE) {
 }
 
 export function isWarmImagesEntrypoint(moduleUrl, invokedPath) {
-  return Boolean(invokedPath) && fileURLToPath(moduleUrl) === realpathSync(resolve(invokedPath));
+  if (!invokedPath) return false;
+  try {
+    return fileURLToPath(moduleUrl) === realpathSync(resolve(invokedPath));
+  } catch {
+    return false;
+  }
 }
 
 async function warmImages(base) {
