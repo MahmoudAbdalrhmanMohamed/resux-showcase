@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { assertNoWarmArgument, isWarmImagesEntrypoint, normalizeBase } from '../scripts/warm-images.mjs';
-import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
-import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
-import { buildShopHref } from '../utils/shopFilters.mjs';
+import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.ts';
+import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.ts';
+import { buildShopHref } from '../utils/shopFilters.ts';
 
 // Base URL and browser are configuration, not constants: the suite runs the same way
 // on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.

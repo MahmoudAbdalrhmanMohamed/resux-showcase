@@ -4,8 +4,8 @@ import type { Facets, Product, ProductListResult } from "~/types/store"
 
 import { watch } from "vue"
 import { plural } from "~/utils/format"
-import { applyShopRefreshFailure } from "~/utils/shopRefreshFailure.mjs"
-import { buildShopHref } from "~/utils/shopFilters.mjs"
+import { applyShopRefreshFailure } from "~/utils/shopRefreshFailure"
+import { buildShopHref } from "~/utils/shopFilters"
 
 const route = useRoute()
 
