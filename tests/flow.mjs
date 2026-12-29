@@ -1,6 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { normalizeBase } from '../scripts/warm-images.mjs';
+import { isWarmImagesEntrypoint, normalizeBase } from '../scripts/warm-images.mjs';
 import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
 import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
 
@@ -65,6 +68,21 @@ ok(
   logControlSample
 );
 
+if (process.platform !== 'win32') {
+  const tempDir = mkdtempSync(join(tmpdir(), 'resux-warm-images-'));
+  try {
+    const warmImagesPath = resolve('scripts/warm-images.mjs');
+    const warmImagesLink = join(tempDir, 'warm-images-link.mjs');
+    symlinkSync(warmImagesPath, warmImagesLink);
+    ok(
+      isWarmImagesEntrypoint(pathToFileURL(warmImagesPath).href, warmImagesLink),
+      'warm-image entry guard recognizes a symlink to the script'
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
 const plainHttpBase = new URL('https://nun-studio.vercel.app');
 plainHttpBase.protocol = 'http:';
 const warmBaseCases = [
@@ -126,9 +144,11 @@ const failedQty = await txt('.line .qty span')
 const failedQtyTotal = await txt('.summary__row--total strong')
 const failedQtyStorage = await page.evaluate(() => JSON.parse(window.localStorage.getItem('nun-cart-v1') || '[]')[0]?.qty)
 ok(failedQty === '1' && failedQtyTotal === initialTotal && failedQtyStorage === 1, 'failed quantity reprice leaves the prior quantity, total and storage unchanged', JSON.stringify({ failedQty, failedQtyTotal, initialTotal, failedQtyStorage }))
+ok(await page.locator('a[href="/checkout"]').count() === 0, 'failed quantity update keeps checkout unavailable')
 await page.unroute('**/api/cart/price', abortCartPrice)
 await page.getByRole('button', { name: 'Retry price update' }).click()
 await page.waitForFunction(() => document.querySelector('.line .qty span')?.textContent?.trim() === '2', null, { timeout: 8000 })
+ok(await page.locator('a[href="/checkout"]').count() === 1, 'successful quantity retry makes checkout available')
 const total = await txt('.summary__row--total strong')
 ok(/3,700/.test(total), 'one quantity change commits after repricing: total 3,700', total)
 const deliv = (await page.locator('.summary__row', { hasText: 'Delivery' }).first().textContent().catch(()=>'')) || ''
@@ -142,9 +162,11 @@ await page.click('.promo-row .btn')
 await page.getByRole('button', { name: 'Retry price update' }).waitFor({ state: 'visible', timeout: 8000 })
 const failedPromo = { code: await page.locator('input[aria-label="Promo code"]').inputValue(), total: await txt('.summary__row--total strong'), discountRows: await page.locator('.summary__row', { hasText: 'SLOW10' }).count() }
 ok(failedPromo.code === 'SLOW10' && /3,700/.test(failedPromo.total) && failedPromo.discountRows === 0, 'failed promo validation keeps the previous total and shows no discount', JSON.stringify(failedPromo))
+ok(await page.locator('a[href="/checkout"]').count() === 0, 'failed promo update keeps checkout unavailable')
 await page.unroute('**/api/promo', abortPromo)
 await page.getByRole('button', { name: 'Retry price update' }).click()
 await page.waitForFunction(() => document.querySelector('.summary__row--total strong')?.textContent?.includes('3,330'), null, { timeout: 8000 })
+ok(await page.locator('a[href="/checkout"]').count() === 1, 'successful promo retry makes checkout available')
 const totalAfter = await txt('.summary__row--total strong')
 ok(/3,330/.test(totalAfter), 'promo SLOW10 takes 10% off after a successful reprice', totalAfter)
 
@@ -257,7 +279,28 @@ ok(shopFailureApplied && shopFailureState.filters.category === 'all' && shopFail
 const staleShopFailureState = { items: [1, 2, 3], error: '' }
 const staleShopFailureApplied = applyShopRefreshFailure(staleShopFailureState, 6, 7)
 ok(!staleShopFailureApplied && staleShopFailureState.items.length === 3 && staleShopFailureState.error === '', 'outdated shop failure does not replace the current result')
+let releasePendingCeramics
+const pendingCeramics = new Promise(resolve => { releasePendingCeramics = resolve })
+let heldCeramicsRequest = false
+await page.route('**/api/products**', async route => {
+  const url = new URL(route.request().url())
+  if (!heldCeramicsRequest && url.searchParams.get('category') === 'ceramics' && url.searchParams.get('sort') === 'curated') {
+    heldCeramicsRequest = true
+    await pendingCeramics
+  }
+  await route.continue()
+})
+const categoryRequest = page.waitForRequest(request => {
+  const url = new URL(request.url())
+  return url.pathname === '/api/products' && url.searchParams.get('category') === 'ceramics' && url.searchParams.get('sort') === 'curated'
+})
 await page.click('.chips .chip:has-text("Ceramics")')
+await categoryRequest
+await page.waitForFunction(() => new URLSearchParams(location.search).get('category') === 'ceramics')
+const pendingSortHref = await page.locator('.sortmenu a:has-text("Price, low to high")').getAttribute('href')
+ok(pendingSortHref?.includes('category=ceramics'), 'sort link preserves a category while its results are pending', pendingSortHref || '')
+releasePendingCeramics()
+await page.unroute('**/api/products**')
 await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics' && document.querySelectorAll('.card').length === 3, null, { timeout: 10000 })
 const ceramics = await page.locator('.card').count()
 ok(ceramics === 3, 'category filter narrows to ceramics after results load', String(ceramics))

@@ -298,7 +298,7 @@ useSeoMeta({ title: "Cart — NŪN", description: "The objects you have chosen."
         <p class="small muted" v-if="pricing && promoMessage">{{ promoMessage }}</p>
         <p class="form-note" v-if="!pricing">Order totals will appear after current prices load.</p>
 
-        <ResuxLink v-if="pricing && !busy" to="/checkout" class="btn btn--ink btn--block">Checkout</ResuxLink>
+        <ResuxLink v-if="pricing && !busy && !cartError" to="/checkout" class="btn btn--ink btn--block">Checkout</ResuxLink>
         <p class="form-note" role="status" v-else>Finish the price update before checkout.</p>
         <ResuxLink to="/shop" class="link-quiet small" style="justify-self: center">Keep looking</ResuxLink>
       </aside>

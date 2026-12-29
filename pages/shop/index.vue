@@ -84,11 +84,18 @@ const sortLabel = computed(() => {
 // Every control on this page is a real link to the state it selects, so the grid
 // is correct for the URL whether the click is handled in place or by navigation.
 function shopHref(patch: { category?: string; collection?: string; sort?: string; max?: number; q?: string }): string {
-  const nextCategory = patch.category ?? category.value
-  const nextCollection = patch.collection ?? collection.value
-  const nextSort = patch.sort ?? sort.value
-  const nextMax = patch.max ?? max.value
-  const nextQuery = patch.q ?? search.value.trim()
+  const current = pendingFilters.value ?? {
+    category: category.value,
+    collection: collection.value,
+    sort: sort.value,
+    max: max.value,
+    search: search.value
+  }
+  const nextCategory = patch.category ?? current.category
+  const nextCollection = patch.collection ?? current.collection
+  const nextSort = patch.sort ?? current.sort
+  const nextMax = patch.max ?? current.max
+  const nextQuery = patch.q ?? current.search.trim()
   const params = new URLSearchParams()
   if (nextCategory && nextCategory !== "all") params.set("category", nextCategory)
   if (nextCollection && nextCollection !== "all") params.set("collection", nextCollection)

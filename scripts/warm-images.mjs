@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +28,10 @@ export function normalizeBase(input = DEFAULT_BASE) {
   }
 
   return url.origin;
+}
+
+export function isWarmImagesEntrypoint(moduleUrl, invokedPath) {
+  return Boolean(invokedPath) && fileURLToPath(moduleUrl) === realpathSync(resolve(invokedPath));
 }
 
 async function warmImages(base) {
@@ -61,7 +66,6 @@ async function warmImages(base) {
   console.log(`warmed ${ok}/${list.length} transforms, ${Math.round(bytes / 1024)} KB, ${Date.now() - started}ms`);
 }
 
-const entryPath = process.argv[1] ? resolve(process.argv[1]) : '';
-if (entryPath && fileURLToPath(import.meta.url) === entryPath) {
+if (isWarmImagesEntrypoint(import.meta.url, process.argv[1])) {
   await warmImages(DEFAULT_BASE);
 }
