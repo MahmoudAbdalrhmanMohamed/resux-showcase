@@ -63,5 +63,5 @@ async function warmImages(base) {
 
 const entryPath = process.argv[1] ? resolve(process.argv[1]) : '';
 if (entryPath && fileURLToPath(import.meta.url) === entryPath) {
-  await warmImages(normalizeBase(process.argv[2] || DEFAULT_BASE));
+  await warmImages(DEFAULT_BASE);
 }
