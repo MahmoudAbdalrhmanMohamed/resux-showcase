@@ -5,6 +5,7 @@ import type { Facets, Product, ProductListResult } from "~/types/store"
 import { watch } from "vue"
 import { plural } from "~/utils/format"
 import { applyShopRefreshFailure } from "~/utils/shopRefreshFailure.mjs"
+import { buildShopHref } from "~/utils/shopFilters.mjs"
 
 const route = useRoute()
 
@@ -84,26 +85,13 @@ const sortLabel = computed(() => {
 // Every control on this page is a real link to the state it selects, so the grid
 // is correct for the URL whether the click is handled in place or by navigation.
 function shopHref(patch: { category?: string; collection?: string; sort?: string; max?: number; q?: string }): string {
-  const current = pendingFilters.value ?? {
+  return buildShopHref(pendingFilters.value ?? {
     category: category.value,
     collection: collection.value,
     sort: sort.value,
     max: max.value,
     search: search.value
-  }
-  const nextCategory = patch.category ?? current.category
-  const nextCollection = patch.collection ?? current.collection
-  const nextSort = patch.sort ?? current.sort
-  const nextMax = patch.max ?? current.max
-  const nextQuery = patch.q ?? current.search.trim()
-  const params = new URLSearchParams()
-  if (nextCategory && nextCategory !== "all") params.set("category", nextCategory)
-  if (nextCollection && nextCollection !== "all") params.set("collection", nextCollection)
-  if (nextSort && nextSort !== "curated") params.set("sort", nextSort)
-  if (nextMax > 0) params.set("max", String(nextMax))
-  if (nextQuery) params.set("q", nextQuery)
-  const query = params.toString()
-  return query ? `/shop?${query}` : "/shop"
+  }, patch)
 }
 
 let requestId = 0

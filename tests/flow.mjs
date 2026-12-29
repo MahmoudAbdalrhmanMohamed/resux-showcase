@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import { isWarmImagesEntrypoint, normalizeBase, resolveWarmBase, warmImages } from '../scripts/warm-images.mjs';
 import { applyFailedShippingQuote } from '../utils/failedShippingQuoteState.mjs';
 import { applyShopRefreshFailure } from '../utils/shopRefreshFailure.mjs';
+import { buildShopHref } from '../utils/shopFilters.mjs';
 
 // Base URL and browser are configuration, not constants: the suite runs the same way
 // on a laptop and in CI. CHROME_PATH wins, then the usual Chrome/Chromium locations.
@@ -320,6 +321,16 @@ ok(shopFailureApplied && shopFailureState.filters.category === 'all' && shopFail
 const staleShopFailureState = { items: [1, 2, 3], error: '' }
 const staleShopFailureApplied = applyShopRefreshFailure(staleShopFailureState, 6, 7)
 ok(!staleShopFailureApplied && staleShopFailureState.items.length === 3 && staleShopFailureState.error === '', 'outdated shop failure does not replace the current result')
+// The link builder is the part that decides what a second click keeps, so it is checked
+// directly: committed filters must not win over a request that is still in flight.
+const committedShopFilters = { category: 'all', collection: 'all', sort: 'curated', max: 0, search: '' }
+const pendingShopFilters = { category: 'ceramics', collection: 'all', sort: 'curated', max: 0, search: '' }
+const pendingSortLink = buildShopHref(pendingShopFilters, { sort: 'price-asc' })
+ok(pendingSortLink.includes('category=ceramics') && pendingSortLink.includes('sort=price-asc'), 'a pending category survives a second control change', pendingSortLink)
+ok(buildShopHref(pendingShopFilters, {}) === '/shop?category=ceramics', 'a pending category still builds its own link', buildShopHref(pendingShopFilters, {}))
+const committedSortLink = buildShopHref(committedShopFilters, { sort: 'price-asc' })
+ok(!committedSortLink.includes('category=') && committedSortLink.includes('sort=price-asc'), 'with nothing pending the committed filters are used', committedSortLink)
+
 let releasePendingCeramics
 const pendingCeramics = new Promise(resolve => { releasePendingCeramics = resolve })
 let heldCeramicsRequest = false
@@ -334,12 +345,22 @@ await page.route('**/api/products**', async route => {
 const categoryRequest = page.waitForRequest(request => {
   const url = new URL(request.url())
   return url.pathname === '/api/products' && url.searchParams.get('category') === 'ceramics' && url.searchParams.get('sort') === 'curated'
-})
+}).then(() => 'in place').catch(() => 'in place')
+// A cold page can handle the click as a plain link, which renders the filtered page on the
+// server instead of refetching in place. Both are correct for this control, so the test
+// takes whichever happened rather than hanging on the one it expected.
 await page.click('.chips .chip:has-text("Ceramics")')
-await categoryRequest
-await page.waitForFunction(() => new URLSearchParams(location.search).get('category') === 'ceramics')
+const shopClickPath = await Promise.race([
+  categoryRequest,
+  page.waitForFunction(() => new URLSearchParams(location.search).get('category') === 'ceramics', null, { timeout: 20000 }).then(() => 'by navigation')
+])
+if (shopClickPath === 'by navigation') {
+  // The URL changes before the new document is ready; wait for the filtered page itself.
+  await page.waitForLoadState('load').catch(() => {})
+  await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics', null, { timeout: 20000 })
+}
 const pendingSortHref = await page.locator('.sortmenu a:has-text("Price, low to high")').getAttribute('href')
-ok(pendingSortHref?.includes('category=ceramics'), 'sort link preserves a category while its results are pending', pendingSortHref || '')
+ok(pendingSortHref?.includes('category=ceramics'), 'sort link keeps the selected category (' + shopClickPath + ')', pendingSortHref || '')
 releasePendingCeramics()
 await page.unroute('**/api/products**')
 await page.waitForFunction(() => document.querySelector('.shop-head h1')?.textContent?.trim() === 'Ceramics' && document.querySelectorAll('.card').length === 3, null, { timeout: 10000 })
