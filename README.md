@@ -2,6 +2,10 @@
 
 A working store for a fictional Cairo studio, built on [Resux](https://github.com/MahmoudAbdalrhmanMohamed/resux). It exists to exercise the framework the way a real shop does: server-rendered pages, dynamic routes, several API calls per page, server-authoritative pricing, and interactive filtering that runs in the browser without a full page load.
 
+[![Built with Resux](https://img.shields.io/badge/built%20with-Resux-3f3f46?style=flat-square&labelColor=18181b)](https://resux-docs.vercel.app/)
+
+Live: [nun-studio.vercel.app](https://nun-studio.vercel.app) · Docs: [resux-docs.vercel.app](https://resux-docs.vercel.app/) · Measure page: [resux-js-proof.vercel.app/measure](https://resux-js-proof.vercel.app/measure)
+
 ```sh
 npm install
 npm run dev      # http://localhost:3000
