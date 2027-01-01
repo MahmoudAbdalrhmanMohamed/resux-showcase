@@ -37,3 +37,5 @@ npm start
 ## Domain types
 
 `types/store.d.ts` declares the store's types globally. Resux compiles each page's setup into a resumable scope and returns its imports with that scope, so a `import type` in a `.vue` file becomes an undefined binding at runtime; ambient types avoid that path entirely.
+
+<!-- actions capacity probe 2027-01-01: no content change, used to see whether a run starts. -->
